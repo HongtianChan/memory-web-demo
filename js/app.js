@@ -161,19 +161,7 @@
       mediaLimit: "一条最多 12 个附件。",
       chatRagLead: "根据本机检索到的记录：",
       chatRagOne: "根据这一条记录：",
-      record: "录音",
-      recordStart: "点一下开始",
-      recordStop: "点一下停止",
-      recordIdleTop: "点一下",
-      recordIdleBottom: "开始",
-      recordBusyTop: "录音中",
-      recordBusyBottom: "点一下停",
-      recordIdle: "等你点一下",
-      recordRecording: "正在录音…",
-      recordSaved: "已存在本机",
-      recordFail: "录不了。请允许使用麦克风。",
-      recordList: "本机上的录音",
-      recordEmpty: "还没有录音"
+      record: "录音"
     },
     en: {
       today: "Today",
@@ -256,19 +244,7 @@
       mediaLimit: "Up to 12 attachments per entry.",
       chatRagLead: "Based on entries retrieved on-device:",
       chatRagOne: "Based on this entry:",
-      record: "Record",
-      recordStart: "Tap to start",
-      recordStop: "Tap to stop",
-      recordIdleTop: "Tap to",
-      recordIdleBottom: "Start",
-      recordBusyTop: "Recording…",
-      recordBusyBottom: "Tap to stop",
-      recordIdle: "Waiting for a tap",
-      recordRecording: "Recording…",
-      recordSaved: "Saved on this device",
-      recordFail: "Cannot record. Allow microphone access.",
-      recordList: "Recordings on this device",
-      recordEmpty: "No recordings yet"
+      record: "Record"
     }
   };
 
@@ -1970,7 +1946,8 @@
   function phoneFrame(screen, headHtml, bodyHtml, tabs) {
     const focus = screen === "memory" && state.docFocus ? " is-focus" : "";
     const chat = screen === "chat" ? " phone-chat" : "";
-    return '<div class="phone' + focus + chat + '">' +
+    const diary = screen === "record" ? " phone-diary" : "";
+    return '<div class="phone' + focus + chat + diary + '">' +
       headHtml +
       bodyHtml +
       (tabs ? phoneTabsHtml() : "") +
@@ -2034,52 +2011,44 @@
     return phoneFrame("chat", phoneChatBar(), body, true);
   }
 
-  function oneTapStatusText() {
-    if (oneTapOn || state.oneTapStatus === "recording") return t("recordRecording");
-    if (state.oneTapStatus === "saved") return t("recordSaved");
-    if (state.oneTapStatus === "fail") return t("recordFail");
-    if (state.oneTapStatus === "short") return t("voiceTooShort");
-    return t("recordIdle");
+  function diaryStatusText() {
+    if (oneTapOn || state.oneTapStatus === "recording") return "🔴 Recording...";
+    if (state.oneTapStatus === "saving") return "Saving...";
+    if (state.oneTapStatus === "saved") return "✅ Saved locally!";
+    if (state.oneTapStatus === "fail") return "❌ Cannot record. Please allow microphone access.";
+    if (state.oneTapStatus === "savefail") return "❌ Save failed.";
+    return "Waiting for action...";
   }
 
-  function oneTapListHtml() {
+  function diaryListHtml() {
     const rows = memories.filter(function (memory) { return memory.audio; });
     const items = rows.length
       ? rows.map(function (memory) {
-        const when = formatWhen(memory.createdAt) + " " + formatTime(memory.createdAt);
-        return '<div class="one-tap-item">' +
-          '<button type="button" class="one-tap-open" data-action="open" data-id="' + esc(memory.id) + '">' +
-          esc(when) + "</button>" +
+        const localTime = new Date(memory.createdAt).toLocaleString();
+        return '<div class="record-item">' +
+          '<div class="record-info"><strong>Recorded at:</strong> ' + esc(localTime) + "</div>" +
           '<audio controls preload="none" src="' + urlFor(memory.id + ":audio", memory.audio) + '"></audio>' +
           "</div>";
       }).join("")
-      : '<p class="one-tap-empty">' + esc(t("recordEmpty")) + "</p>";
-    return '<section class="one-tap-list" aria-label="' + esc(t("recordList")) + '">' +
-      "<h2>" + esc(t("recordList")) + "</h2>" + items + "</section>";
-  }
-
-  function phoneRecordBar() {
-    return '<header class="phone-top" aria-label="' + esc(t("record")) + '">' +
-      '<div class="phone-cluster">' +
-      iconButton("open-settings", t("settings"), "settings") +
-      railSyncHtml() +
-      "</div></header>";
+      : "<p>No recordings yet.</p>";
+    return '<div id="recordings-list">' +
+      "<h3>Saved Voice Recordings on Local Device:</h3>" +
+      '<div id="list-container">' + items + "</div></div>";
   }
 
   function phoneRecordHtml() {
     const on = oneTapOn;
-    const label = on ? t("recordStop") : t("recordStart");
-    const lines = on
-      ? "<span>" + esc(t("recordBusyTop")) + "</span><span>" + esc(t("recordBusyBottom")) + "</span>"
-      : "<span>" + esc(t("recordIdleTop")) + "</span><span>" + esc(t("recordIdleBottom")) + "</span>";
-    const body = '<div class="phone-body" data-screen="record"><div class="one-tap">' +
-      '<button type="button" class="one-tap-btn' + (on ? " is-on" : "") + '" data-action="toggle-record"' +
-      ' aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(label) + '">' +
-      lines + "</button>" +
-      '<p class="one-tap-status" role="status">' + esc(oneTapStatusText()) + "</p>" +
-      oneTapListHtml() +
+    const label = on ? "Recording... Tap to Stop" : "Tap to Start";
+    const lines = on ? "Recording...<br>Tap to Stop" : "Tap to<br>Start";
+    const body = '<div class="phone-body" data-screen="record"><div class="diary">' +
+      "<h2>One-Tap Voice Diary (Local Save Verification)</h2>" +
+      '<button type="button" id="recordBtn" class="diary-btn' + (on ? " recording" : "") +
+      '" data-action="toggle-record" aria-pressed="' + (on ? "true" : "false") +
+      '" aria-label="' + esc(label) + '">' + lines + "</button>" +
+      '<div id="status" class="diary-status" role="status">' + esc(diaryStatusText()) + "</div>" +
+      diaryListHtml() +
       "</div></div>";
-    return phoneFrame("record", phoneRecordBar(), body, true);
+    return phoneFrame("record", "", body, true);
   }
 
   function phoneFindHtml() {
@@ -2378,9 +2347,8 @@
     if (!window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
-      const line = state.prefs.lang === "en" ? "Saved" : "已保存";
-      const utterance = new SpeechSynthesisUtterance(line);
-      utterance.lang = state.prefs.lang === "en" ? "en-US" : "zh-CN";
+      const utterance = new SpeechSynthesisUtterance("Saved");
+      utterance.lang = "en-US";
       window.speechSynthesis.speak(utterance);
     } catch (error) {}
   }
@@ -2408,22 +2376,26 @@
     if (!oneTapOn || oneTapStopping) return;
     oneTapOn = false;
     oneTapStopping = true;
+    if (!discard) {
+      state.oneTapStatus = "saving";
+      render();
+    }
     const blob = await stopOneRecorder();
     oneTapStopping = false;
     if (!discard && blob) {
       try {
         await persistOneTap(blob);
         state.oneTapStatus = "saved";
-        say(t("recordSaved"));
+        say("✅ Saved locally!");
         speakSaved();
       } catch (error) {
-        state.oneTapStatus = "fail";
-        say(t("recordFail"));
+        state.oneTapStatus = "savefail";
+        say("❌ Save failed.");
       }
     } else if (!discard) {
-      state.oneTapStatus = "short";
-      say(t("voiceTooShort"));
-    } else if (state.oneTapStatus === "recording") {
+      state.oneTapStatus = "savefail";
+      say("❌ Save failed.");
+    } else if (state.oneTapStatus === "recording" || state.oneTapStatus === "saving") {
       state.oneTapStatus = "idle";
     }
     render();
@@ -2434,7 +2406,7 @@
     if (state.listening) await stopListen(true);
     if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) {
       state.oneTapStatus = "fail";
-      say(t("speechUnsupported"));
+      say("❌ Cannot record. Please allow microphone access.");
       render();
       return;
     }
@@ -2442,20 +2414,20 @@
       const started = await startOneRecorder();
       if (!started) {
         state.oneTapStatus = "fail";
-        say(t("speechUnsupported"));
+        say("❌ Cannot record. Please allow microphone access.");
         render();
         return;
       }
     } catch (error) {
       releaseOneTap();
       state.oneTapStatus = "fail";
-      say(t("speechDenied"));
+      say("❌ Cannot record. Please allow microphone access.");
       render();
       return;
     }
     oneTapOn = true;
     state.oneTapStatus = "recording";
-    say(t("recordRecording"));
+    say("🔴 Recording...");
     render();
   }
 
