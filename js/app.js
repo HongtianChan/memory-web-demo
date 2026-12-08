@@ -2322,6 +2322,7 @@
 
   async function stopListen(discard) {
     const mode = state.listenMode;
+    const wasListening = state.listening;
     const text = spokenFinal.trim();
     const myTake = ++listenTake;
     state.listening = false;
@@ -2330,7 +2331,7 @@
     const audioBlob = await stopRecorder();
     if (myTake !== listenTake) return;
     spokenFinal = "";
-    paintListenControls();
+    if (wasListening) paintListenControls();
     if (discard) return;
     if (mode === "doc") await commitDocVoice(text, audioBlob);
     else if (mode === "chat") await commitChatVoice(text, audioBlob);
