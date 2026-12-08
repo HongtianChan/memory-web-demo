@@ -2123,7 +2123,7 @@
     stopChatListen();
     state.photoOpen = false;
     state.screen = "chat";
-    state.chatFocus = true;
+    state.chatFocus = false;
     state.message = "";
     render();
   }
