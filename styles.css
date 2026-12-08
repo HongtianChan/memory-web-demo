@@ -2512,21 +2512,23 @@ html.is-phone body {
 
 .phone-tabs {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 16px;
+  right: 16px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
   z-index: 6;
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 30px;
-  background: rgba(23, 25, 26, 0.38);
+  gap: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 32px;
+  background: rgb(255 255 255 / 0.12);
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(255 255 255 / 0.15),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+    0 10px 30px rgb(0 0 0 / 0.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
   overflow: hidden;
 }
 
@@ -2536,12 +2538,7 @@ html.is-phone body {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.05) 46%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.28), transparent 55%);
 }
 
 .phone-tab {
@@ -2553,11 +2550,11 @@ html.is-phone body {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 52px;
+  min-height: 50px;
   margin: 0;
   padding: 6px 0;
   border: 0;
-  border-radius: 26px;
+  border-radius: 27px;
   background: transparent;
   color: var(--muted);
   font-size: 0.72rem;
@@ -2566,31 +2563,49 @@ html.is-phone body {
 
 .phone-tab.is-on {
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
-}
-
-html[data-theme="light"] .phone-tabs {
-  border-color: rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.42);
+  background: rgb(255 255 255 / 0.16);
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22);
 }
 
-html[data-theme="light"] .phone-tab.is-on {
-  background: rgba(255, 255, 255, 0.62);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+html[data-theme="light"] .phone-tabs,
+.phone-diary .phone-tabs {
+  background: rgb(255 255 255 / 0.46);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.55),
+    0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+html[data-theme="light"] .phone-tab.is-on,
+.phone-diary .phone-tab.is-on {
+  color: #1c1c1e;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.65);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .phone-tabs {
+    background: var(--sidebar);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-theme="light"] .phone-tabs,
+  .phone-diary .phone-tabs {
+    background: #f4f4f5;
+  }
 }
 
 .phone-tab svg {
   width: 22px;
   height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentColor;
+  stroke: none;
 }
 
 .phone:not(:has(.phone-tabs)) {
@@ -2683,20 +2698,6 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   height: 40px;
 }
 
-.phone-diary .phone-tabs {
-  border-color: rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.42);
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
 .phone-diary .phone-tab {
   color: #555;
-}
-
-.phone-diary .phone-tab.is-on {
-  color: #222;
-  background: rgba(255, 255, 255, 0.62);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }

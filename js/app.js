@@ -1926,11 +1926,17 @@
     return iconButton(action, t("back"), "back");
   }
 
+  const TAB_ICONS = {
+    home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.15 3.55a1.25 1.25 0 0 1 1.7 0l7.15 6.25c.32.28.5.69.5 1.12V19a2 2 0 0 1-2 2h-3.55a1 1 0 0 1-1-1v-4.15a.85.85 0 0 0-.85-.85h-2.2a.85.85 0 0 0-.85.85V20a1 1 0 0 1-1 1H5.5a2 2 0 0 1-2-2v-8.08c0-.43.18-.84.5-1.12z"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.15 4.15h11.7A2.15 2.15 0 0 1 20 6.3v6.15a2.15 2.15 0 0 1-2.15 2.15H10.1L5.7 18.05v-3.45H6.15A2.15 2.15 0 0 1 4 12.45V6.3a2.15 2.15 0 0 1 2.15-2.15z"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.15a3.05 3.05 0 0 0-3.05 3.05v5.15a3.05 3.05 0 0 0 6.1 0V6.2A3.05 3.05 0 0 0 12 3.15z"/><path d="M6.95 11.15a.95.95 0 0 0-1.9 0 6.95 6.95 0 0 0 5.95 6.88V20H9.15a.95.95 0 1 0 0 1.9h5.7a.95.95 0 1 0 0-1.9H13v-1.97a6.95 6.95 0 0 0 5.95-6.88.95.95 0 1 0-1.9 0 5.05 5.05 0 0 1-10.1 0z"/></svg>'
+  };
+
   function phoneTab(action, name, label, on) {
     return '<button type="button" class="phone-tab' + (on ? " is-on" : "") + '" data-action="' + action + '"' +
       ' aria-label="' + esc(label) + '"' +
       (on ? ' aria-current="page"' : "") + ">" +
-      ICONS[name] + "<span>" + esc(label) + "</span></button>";
+      (TAB_ICONS[name] || ICONS[name]) + "<span>" + esc(label) + "</span></button>";
   }
 
   function phoneTabsHtml() {
