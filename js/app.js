@@ -54,6 +54,7 @@
     sync: "idle",
     deleteId: null,
     oneTapStatus: "idle",
+    oneTapNote: "",
     prefs: loadPrefs()
   };
 
@@ -162,7 +163,10 @@
       mediaLimit: "一条最多 12 个附件。",
       chatRagLead: "根据本机检索到的记录：",
       chatRagOne: "根据这一条记录：",
-      record: "录音"
+      record: "录音",
+      recordDenied: "麦克风被拒绝了。请到「设置」里允许 Safari 使用麦克风，再点一次。",
+      recordUnsupported: "这个浏览器录不了。",
+      recordSaveFail: "没保存下来。"
     },
     en: {
       today: "Today",
@@ -245,7 +249,10 @@
       mediaLimit: "Up to 12 attachments per entry.",
       chatRagLead: "Based on entries retrieved on-device:",
       chatRagOne: "Based on this entry:",
-      record: "Record"
+      record: "Record",
+      recordDenied: "The microphone was blocked. Allow Safari to use it in Settings, then tap again.",
+      recordUnsupported: "This browser can’t record.",
+      recordSaveFail: "Couldn’t save that recording."
     }
   };
 
@@ -2019,8 +2026,8 @@
   }
 
   function diaryNotice() {
-    if (state.oneTapStatus === "fail") return "❌ Cannot record. Please allow microphone access.";
-    if (state.oneTapStatus === "savefail") return "❌ Save failed.";
+    if (state.oneTapStatus === "fail") return state.oneTapNote || t("recordDenied");
+    if (state.oneTapStatus === "savefail") return t("recordSaveFail");
     return "";
   }
 
@@ -2234,9 +2241,33 @@
   }
 
   function pickMime() {
-    if (!window.MediaRecorder) return "";
-    const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const types = ios
+      ? ["audio/mp4", "audio/aac", "audio/webm"]
+      : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
     return types.find(function (type) { return MediaRecorder.isTypeSupported(type); }) || "";
+  }
+
+  function openRecorder(stream) {
+    const mime = pickMime();
+    if (mime) {
+      try {
+        return new MediaRecorder(stream, { mimeType: mime });
+      } catch (error) {}
+    }
+    return new MediaRecorder(stream);
+  }
+
+  function askMic() {
+    const devices = navigator.mediaDevices;
+    if (!devices || !devices.getUserMedia) return Promise.reject(new Error("unsupported"));
+    try {
+      return devices.getUserMedia({ audio: true });
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   function releaseMedia() {
@@ -2333,17 +2364,16 @@
     });
   }
 
-  async function startOneRecorder() {
-    if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) return false;
-    oneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mime = pickMime();
-    oneRecorder = new MediaRecorder(oneStream, mime ? { mimeType: mime } : undefined);
-    oneChunks = [];
-    oneRecorder.ondataavailable = function (event) {
-      if (event.data && event.data.size) oneChunks.push(event.data);
-    };
-    oneRecorder.start();
-    return true;
+  function micDenied(error) {
+    const name = error && error.name;
+    return name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError";
+  }
+
+  function dropStream(pending) {
+    if (!pending || !pending.then) return;
+    pending.then(function (stream) {
+      stream.getTracks().forEach(function (track) { track.stop(); });
+    }, function () {});
   }
 
   function speakSaved() {
@@ -2393,50 +2423,59 @@
         speakSaved();
       } catch (error) {
         state.oneTapStatus = "savefail";
-        say("❌ Save failed.");
+        state.oneTapNote = "";
+        say(t("recordSaveFail"));
       }
     } else if (!discard) {
       state.oneTapStatus = "savefail";
-      say("❌ Save failed.");
+      state.oneTapNote = "";
+      say(t("recordSaveFail"));
     } else if (state.oneTapStatus === "recording" || state.oneTapStatus === "saving") {
       state.oneTapStatus = "idle";
     }
     render();
   }
 
-  async function startOneTap() {
-    if (oneTapOn || oneTapStopping) return;
+  async function startOneTap(pending) {
+    if (oneTapOn || oneTapStopping) {
+      dropStream(pending);
+      return;
+    }
     if (state.listening) await stopListen(true);
-    if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) {
+    if (!window.isSecureContext || !window.MediaRecorder) {
+      dropStream(pending);
       state.oneTapStatus = "fail";
-      say("❌ Cannot record. Please allow microphone access.");
+      state.oneTapNote = t("recordUnsupported");
+      say(state.oneTapNote);
       render();
       return;
     }
     try {
-      const started = await startOneRecorder();
-      if (!started) {
-        state.oneTapStatus = "fail";
-        say("❌ Cannot record. Please allow microphone access.");
-        render();
-        return;
-      }
+      oneStream = await pending;
+      oneRecorder = openRecorder(oneStream);
+      oneChunks = [];
+      oneRecorder.ondataavailable = function (event) {
+        if (event.data && event.data.size) oneChunks.push(event.data);
+      };
+      oneRecorder.start();
     } catch (error) {
       releaseOneTap();
       state.oneTapStatus = "fail";
-      say("❌ Cannot record. Please allow microphone access.");
+      state.oneTapNote = micDenied(error) ? t("recordDenied") : t("recordUnsupported");
+      say(state.oneTapNote);
       render();
       return;
     }
     oneTapOn = true;
     state.oneTapStatus = "recording";
-    say("🔴 Recording...");
+    state.oneTapNote = "";
+    say(state.prefs.lang === "en" ? "Recording…" : "正在录音…");
     render();
   }
 
   function toggleOneTap() {
     if (oneTapOn) stopOneTap(false);
-    else startOneTap();
+    else startOneTap(askMic());
   }
 
   function leaveOneTap() {

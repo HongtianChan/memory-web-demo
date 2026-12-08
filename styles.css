@@ -2684,11 +2684,13 @@ html.reduce-motion .phone-diary .diary-btn.recording {
 }
 
 .phone-diary .diary-status {
-  margin-top: 20px;
-  font-size: 1.15rem;
+  max-width: 18rem;
+  margin: 20px auto 0;
+  padding: 0 20px;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.45;
   color: #f2f2f2;
-  min-height: 30px;
 }
 
 .phone-diary #recordings-list {
