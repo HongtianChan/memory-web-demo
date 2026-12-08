@@ -52,6 +52,7 @@
     settingsTab: "account",
     docFocus: false,
     sync: "idle",
+    deleteId: null,
     oneTapStatus: "idle",
     prefs: loadPrefs()
   };
@@ -2017,41 +2018,37 @@
     return phoneFrame("chat", phoneChatBar(), body, true);
   }
 
-  function diaryStatusText() {
-    if (oneTapOn || state.oneTapStatus === "recording") return "🔴 Recording...";
-    if (state.oneTapStatus === "saving") return "Saving...";
-    if (state.oneTapStatus === "saved") return "✅ Saved locally!";
+  function diaryNotice() {
     if (state.oneTapStatus === "fail") return "❌ Cannot record. Please allow microphone access.";
     if (state.oneTapStatus === "savefail") return "❌ Save failed.";
-    return "Waiting for action...";
+    return "";
   }
 
   function diaryListHtml() {
     const rows = memories.filter(function (memory) { return memory.audio; });
-    const items = rows.length
-      ? rows.map(function (memory) {
-        const localTime = new Date(memory.createdAt).toLocaleString();
-        return '<div class="record-item">' +
-          '<div class="record-info"><strong>Recorded at:</strong> ' + esc(localTime) + "</div>" +
-          '<audio controls preload="none" src="' + urlFor(memory.id + ":audio", memory.audio) + '"></audio>' +
-          "</div>";
-      }).join("")
-      : "<p>No recordings yet.</p>";
-    return '<div id="recordings-list">' +
-      "<h3>Saved Voice Recordings on Local Device:</h3>" +
-      '<div id="list-container">' + items + "</div></div>";
+    if (!rows.length) return "";
+    const items = rows.map(function (memory) {
+      const localTime = new Date(memory.createdAt).toLocaleString();
+      return '<div class="record-item">' +
+        '<div class="record-info"><strong>Recorded at:</strong> ' + esc(localTime) + "</div>" +
+        '<audio controls preload="none" src="' + urlFor(memory.id + ":audio", memory.audio) + '"></audio>' +
+        '<button type="button" class="record-delete" data-action="delete-recording" data-id="' +
+        esc(memory.id) + '" aria-label="' + esc(t("deleteConfirm")) + '">' + ICONS.trash + "</button>" +
+        "</div>";
+    }).join("");
+    return '<div id="recordings-list"><div id="list-container">' + items + "</div></div>";
   }
 
   function phoneRecordHtml() {
     const on = oneTapOn;
     const label = on ? "Recording... Tap to Stop" : "Tap to Start";
     const lines = on ? "Recording...<br>Tap to Stop" : "Tap to<br>Start";
+    const notice = diaryNotice();
     const body = '<div class="phone-body" data-screen="record"><div class="diary">' +
-      "<h2>One-Tap Voice Diary (Local Save Verification)</h2>" +
       '<button type="button" id="recordBtn" class="diary-btn' + (on ? " recording" : "") +
       '" data-action="toggle-record" aria-pressed="' + (on ? "true" : "false") +
       '" aria-label="' + esc(label) + '">' + lines + "</button>" +
-      '<div id="status" class="diary-status" role="status">' + esc(diaryStatusText()) + "</div>" +
+      (notice ? '<div class="diary-status" role="status">' + esc(notice) + "</div>" : "") +
       diaryListHtml() +
       "</div></div>";
     return phoneFrame("record", "", body, true);
@@ -3466,20 +3463,32 @@
     } else if (action === "open") {
       goRevisit(button.dataset.id);
     } else if (action === "ask-delete") {
+      state.deleteId = null;
+      state.confirmDelete = true;
+      render();
+    } else if (action === "delete-recording") {
+      state.deleteId = button.dataset.id || null;
+      if (!state.deleteId) return;
       state.confirmDelete = true;
       render();
     } else if (action === "cancel-delete") {
       state.confirmDelete = false;
+      state.deleteId = null;
       render();
     } else if (action === "confirm-delete") {
-      const id = state.activeId;
+      const id = state.deleteId || state.activeId;
+      const stayOnRecord = phoneShell() && state.screen === "record";
       deleteRecord(id).then(refresh).then(function () {
         revokeMemoryUrls(id);
         state.confirmDelete = false;
+        state.deleteId = null;
         state.revealed = false;
-        state.activeId = memories[0] ? memories[0].id : null;
+        if (state.activeId === id) {
+          state.activeId = memories[0] ? memories[0].id : null;
+        }
         say(state.prefs.lang === "en" ? "Deleted." : "已删掉。");
-        goHome();
+        if (stayOnRecord) render();
+        else goHome();
       });
     } else if (action === "clear-date") {
       state.findDate = "";

@@ -2698,6 +2698,31 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   height: 40px;
 }
 
+.phone-diary .record-delete {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #555;
+}
+
+.phone-diary .record-delete svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .phone-diary .phone-tab {
   color: #555;
 }
