@@ -2503,7 +2503,7 @@ html.is-phone body {
 }
 
 .phone-chat .chat-form {
-  padding: 12px;
+  padding: 12px 16px;
 }
 
 .phone:has(.phone-tabs) .phone-body {
@@ -2602,30 +2602,6 @@ html[data-theme="light"] .phone-tab-lens {
     inset 0 0 0 0.5px rgb(255 255 255 / 0.65);
 }
 
-html[data-theme="light"] .phone-diary .phone-tabs {
-  background: rgb(255 255 255 / 0.12);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.6),
-    inset 0 -1px 0 rgb(255 255 255 / 0.15),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
-    0 10px 30px rgb(0 0 0 / 0.25);
-}
-
-html[data-theme="light"] .phone-diary .phone-tab {
-  color: #9a9a9a;
-}
-
-html[data-theme="light"] .phone-diary .phone-tab.is-on {
-  color: #f2f2f2;
-}
-
-html[data-theme="light"] .phone-diary .phone-tab-lens {
-  background: rgb(255 255 255 / 0.16);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.22);
-}
-
 html.reduce-motion .phone-tab,
 html.reduce-motion .phone-tab-lens {
   transition: none;
@@ -2641,16 +2617,6 @@ html.reduce-motion .phone-tab-lens {
   html[data-theme="light"] .phone-tabs {
     background: #f4f4f5;
   }
-
-  html[data-theme="light"] .phone-diary .phone-tabs {
-    background: #17191a;
-  }
-}
-
-html:has(.phone-diary),
-html:has(.phone-diary) body {
-  background: #111314;
-  color-scheme: dark;
 }
 
 .phone-tab svg {
@@ -2664,36 +2630,30 @@ html:has(.phone-diary) body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-.phone-diary {
-  background: #111314;
-  color: #f2f2f2;
-  color-scheme: dark;
-}
-
-.phone-diary .phone-body {
-  background: #111314;
-}
-
 .phone-diary .diary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 28px;
   text-align: center;
-  padding-top: 50px;
 }
 
 .phone-diary .diary-btn {
-  width: 200px;
-  height: 200px;
+  width: 168px;
+  height: 168px;
+  border: 0;
   border-radius: 50%;
-  background-color: #4CAF50;
+  background: var(--button);
   color: #fff;
-  font-size: 24px;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-  transition: all 0.3s;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: none;
+  transition: background-color 0.3s ease, transform 0.3s ease;
 }
 
 .phone-diary .diary-btn.recording {
-  background-color: #f44336;
+  background: var(--danger);
   animation: diary-pulse 1s infinite;
 }
 
@@ -2709,50 +2669,51 @@ html.reduce-motion .phone-diary .diary-btn.recording {
 
 .phone-diary .diary-status {
   max-width: 18rem;
-  margin: 20px auto 0;
-  padding: 0 20px;
-  font-size: 1rem;
+  margin: 16px 16px 0;
+  font-size: 0.95rem;
   font-weight: 600;
   line-height: 1.45;
-  color: #f2f2f2;
+  color: var(--muted);
 }
 
 .phone-diary #recordings-list {
-  margin-top: 40px;
-  max-width: 600px;
-  margin-left: auto;
-  margin-right: auto;
-  padding: 0 16px;
+  width: 100%;
+  margin-top: 28px;
   text-align: left;
 }
 
 .phone-diary .record-item {
-  background: #17191a;
-  padding: 15px;
-  margin-bottom: 10px;
-  border: 1px solid #2a2c2e;
-  border-radius: 8px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
 }
 
 .phone-diary .record-info {
-  font-size: 16px;
-  color: #9a9a9a;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
 }
 
-.phone-diary .record-info strong {
-  color: #f2f2f2;
-  font-weight: 600;
+.phone-diary .record-time {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .phone-diary .record-item audio {
-  width: 250px;
-  max-width: 100%;
-  height: 40px;
+  width: 132px;
+  height: 32px;
+  flex: none;
 }
 
 .phone-diary .record-delete {
@@ -2767,7 +2728,7 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #9a9a9a;
+  color: var(--muted);
 }
 
 .phone-diary .record-delete svg {

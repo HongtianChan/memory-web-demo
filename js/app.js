@@ -164,6 +164,12 @@
       chatRagLead: "根据本机检索到的记录：",
       chatRagOne: "根据这一条记录：",
       record: "录音",
+      recordStart: "点一下开始",
+      recordStop: "点一下停止",
+      recordIdleTop: "点一下",
+      recordIdleBottom: "开始",
+      recordBusyTop: "录音中",
+      recordBusyBottom: "点一下停",
       recordDenied: "麦克风被拒绝了。请到「设置」里允许 Safari 使用麦克风，再点一次。",
       recordUnsupported: "这个浏览器录不了。",
       recordSaveFail: "没保存下来。"
@@ -250,6 +256,12 @@
       chatRagLead: "Based on entries retrieved on-device:",
       chatRagOne: "Based on this entry:",
       record: "Record",
+      recordStart: "Tap to start",
+      recordStop: "Tap to stop",
+      recordIdleTop: "Tap to",
+      recordIdleBottom: "Start",
+      recordBusyTop: "Recording",
+      recordBusyBottom: "Tap to stop",
       recordDenied: "The microphone was blocked. Allow Safari to use it in Settings, then tap again.",
       recordUnsupported: "This browser can’t record.",
       recordSaveFail: "Couldn’t save that recording."
@@ -2030,12 +2042,16 @@
     );
   }
 
-  function phoneChatBar() {
-    return '<header class="phone-top" aria-label="' + esc(t("chat")) + '">' +
+  function phoneUtilityBar(label) {
+    return '<header class="phone-top"' + (label ? ' aria-label="' + esc(label) + '"' : "") + ">" +
       '<div class="phone-cluster">' +
       iconButton("open-settings", t("settings"), "settings") +
       railSyncHtml() +
       "</div></header>";
+  }
+
+  function phoneChatBar() {
+    return phoneUtilityBar(t("chat"));
   }
 
   function phoneChatHtml() {
@@ -2067,9 +2083,9 @@
     const rows = memories.filter(function (memory) { return memory.audio; });
     if (!rows.length) return "";
     const items = rows.map(function (memory) {
-      const localTime = new Date(memory.createdAt).toLocaleString();
       return '<div class="record-item">' +
-        '<div class="record-info"><strong>Recorded at:</strong> ' + esc(localTime) + "</div>" +
+        '<div class="record-info"><span class="record-when">' + esc(formatWhen(memory.createdAt)) +
+        '</span><span class="record-time">' + esc(formatTime(memory.createdAt)) + "</span></div>" +
         '<audio controls preload="none" src="' + urlFor(memory.id + ":audio", memory.audio) + '"></audio>' +
         '<button type="button" class="record-delete" data-action="delete-recording" data-id="' +
         esc(memory.id) + '" aria-label="' + esc(t("deleteConfirm")) + '">' + ICONS.trash + "</button>" +
@@ -2080,8 +2096,10 @@
 
   function phoneRecordHtml() {
     const on = oneTapOn;
-    const label = on ? "Recording... Tap to Stop" : "Tap to Start";
-    const lines = on ? "Recording...<br>Tap to Stop" : "Tap to<br>Start";
+    const label = on ? t("recordStop") : t("recordStart");
+    const lines = on
+      ? esc(t("recordBusyTop")) + "<br>" + esc(t("recordBusyBottom"))
+      : esc(t("recordIdleTop")) + "<br>" + esc(t("recordIdleBottom"));
     const notice = diaryNotice();
     const body = '<div class="phone-body" data-screen="record"><div class="diary">' +
       '<button type="button" id="recordBtn" class="diary-btn' + (on ? " recording" : "") +
@@ -2090,7 +2108,7 @@
       (notice ? '<div class="diary-status" role="status">' + esc(notice) + "</div>" : "") +
       diaryListHtml() +
       "</div></div>";
-    return phoneFrame("record", "", body, true);
+    return phoneFrame("record", phoneUtilityBar(t("record")), body, true);
   }
 
   function phoneFindHtml() {
