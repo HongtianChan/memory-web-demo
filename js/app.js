@@ -1829,6 +1829,7 @@
 
   function finishRender() {
     armVideos();
+    settlePhoneTab();
     if (state.settingsEnter) {
       state.settingsEnter = false;
       const modal = app.querySelector(".settings-modal.is-enter");
@@ -1913,6 +1914,35 @@
   }
 
   const phoneScroll = { today: 0, chat: 0, record: 0, memory: 0, find: 0, settings: 0 };
+  let phoneTabIndex = -1;
+
+  function currentPhoneTab() {
+    if (state.screen === "chat") return 0;
+    if (state.screen === "record") return 2;
+    return 1;
+  }
+
+  function settlePhoneTab() {
+    const lens = app.querySelector(".phone-tab-lens");
+    if (!lens) return;
+    const to = currentPhoneTab();
+    const from = phoneTabIndex < 0 ? to : phoneTabIndex;
+    const reduce = document.documentElement.classList.contains("reduce-motion") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shift = function (index) {
+      return "translate3d(" + (index * 100) + "%,0,0)";
+    };
+    lens.style.transition = "none";
+    lens.style.transform = shift(from);
+    if (!reduce && from !== to) {
+      void lens.offsetWidth;
+      lens.style.transition = "transform 420ms cubic-bezier(0.22, 1.12, 0.36, 1)";
+      lens.style.transform = shift(to);
+    } else {
+      lens.style.transform = shift(to);
+    }
+    phoneTabIndex = to;
+  }
 
   function phoneShell() {
     return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -1950,7 +1980,9 @@
   function phoneTabsHtml() {
     const chatOn = state.screen === "chat";
     const recordOn = state.screen === "record";
+    const from = phoneTabIndex < 0 ? (chatOn ? 0 : recordOn ? 2 : 1) : phoneTabIndex;
     return '<nav class="phone-tabs" aria-label="' + esc(t("memory")) + '">' +
+      '<span class="phone-tab-lens" style="transform:translate3d(' + (from * 100) + '%,0,0)"></span>' +
       phoneTab("go-chat", "chat", t("chat"), chatOn) +
       phoneTab("go-home", "home", t("today"), !chatOn && !recordOn) +
       phoneTab("go-record", "mic", t("record"), recordOn) +
