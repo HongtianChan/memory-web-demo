@@ -52,6 +52,7 @@
     settingsTab: "account",
     docFocus: false,
     sync: "idle",
+    oneTapStatus: "idle",
     prefs: loadPrefs()
   };
 
@@ -159,7 +160,20 @@
       mediaAdded: "已放入附件",
       mediaLimit: "一条最多 12 个附件。",
       chatRagLead: "根据本机检索到的记录：",
-      chatRagOne: "根据这一条记录："
+      chatRagOne: "根据这一条记录：",
+      record: "录音",
+      recordStart: "点一下开始",
+      recordStop: "点一下停止",
+      recordIdleTop: "点一下",
+      recordIdleBottom: "开始",
+      recordBusyTop: "录音中",
+      recordBusyBottom: "点一下停",
+      recordIdle: "等你点一下",
+      recordRecording: "正在录音…",
+      recordSaved: "已存在本机",
+      recordFail: "录不了。请允许使用麦克风。",
+      recordList: "本机上的录音",
+      recordEmpty: "还没有录音"
     },
     en: {
       today: "Today",
@@ -241,7 +255,20 @@
       mediaAdded: "Attachment added",
       mediaLimit: "Up to 12 attachments per entry.",
       chatRagLead: "Based on entries retrieved on-device:",
-      chatRagOne: "Based on this entry:"
+      chatRagOne: "Based on this entry:",
+      record: "Record",
+      recordStart: "Tap to start",
+      recordStop: "Tap to stop",
+      recordIdleTop: "Tap to",
+      recordIdleBottom: "Start",
+      recordBusyTop: "Recording…",
+      recordBusyBottom: "Tap to stop",
+      recordIdle: "Waiting for a tap",
+      recordRecording: "Recording…",
+      recordSaved: "Saved on this device",
+      recordFail: "Cannot record. Allow microphone access.",
+      recordList: "Recordings on this device",
+      recordEmpty: "No recordings yet"
     }
   };
 
@@ -1901,7 +1928,7 @@
     if (opener) opener.focus();
   }
 
-  const phoneScroll = { today: 0, chat: 0, memory: 0, find: 0, settings: 0 };
+  const phoneScroll = { today: 0, chat: 0, record: 0, memory: 0, find: 0, settings: 0 };
 
   function phoneShell() {
     return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -1931,10 +1958,12 @@
   }
 
   function phoneTabsHtml() {
-    const todayOn = state.screen !== "chat";
+    const chatOn = state.screen === "chat";
+    const recordOn = state.screen === "record";
     return '<nav class="phone-tabs" aria-label="' + esc(t("memory")) + '">' +
-      phoneTab("go-home", "home", t("today"), todayOn) +
-      phoneTab("go-chat", "chat", t("chat"), !todayOn) +
+      phoneTab("go-chat", "chat", t("chat"), chatOn) +
+      phoneTab("go-home", "home", t("today"), !chatOn && !recordOn) +
+      phoneTab("go-record", "mic", t("record"), recordOn) +
       "</nav>";
   }
 
@@ -2005,6 +2034,54 @@
     return phoneFrame("chat", phoneChatBar(), body, true);
   }
 
+  function oneTapStatusText() {
+    if (oneTapOn || state.oneTapStatus === "recording") return t("recordRecording");
+    if (state.oneTapStatus === "saved") return t("recordSaved");
+    if (state.oneTapStatus === "fail") return t("recordFail");
+    if (state.oneTapStatus === "short") return t("voiceTooShort");
+    return t("recordIdle");
+  }
+
+  function oneTapListHtml() {
+    const rows = memories.filter(function (memory) { return memory.audio; });
+    const items = rows.length
+      ? rows.map(function (memory) {
+        const when = formatWhen(memory.createdAt) + " " + formatTime(memory.createdAt);
+        return '<div class="one-tap-item">' +
+          '<button type="button" class="one-tap-open" data-action="open" data-id="' + esc(memory.id) + '">' +
+          esc(when) + "</button>" +
+          '<audio controls preload="none" src="' + urlFor(memory.id + ":audio", memory.audio) + '"></audio>' +
+          "</div>";
+      }).join("")
+      : '<p class="one-tap-empty">' + esc(t("recordEmpty")) + "</p>";
+    return '<section class="one-tap-list" aria-label="' + esc(t("recordList")) + '">' +
+      "<h2>" + esc(t("recordList")) + "</h2>" + items + "</section>";
+  }
+
+  function phoneRecordBar() {
+    return '<header class="phone-top" aria-label="' + esc(t("record")) + '">' +
+      '<div class="phone-cluster">' +
+      iconButton("open-settings", t("settings"), "settings") +
+      railSyncHtml() +
+      "</div></header>";
+  }
+
+  function phoneRecordHtml() {
+    const on = oneTapOn;
+    const label = on ? t("recordStop") : t("recordStart");
+    const lines = on
+      ? "<span>" + esc(t("recordBusyTop")) + "</span><span>" + esc(t("recordBusyBottom")) + "</span>"
+      : "<span>" + esc(t("recordIdleTop")) + "</span><span>" + esc(t("recordIdleBottom")) + "</span>";
+    const body = '<div class="phone-body" data-screen="record"><div class="one-tap">' +
+      '<button type="button" class="one-tap-btn' + (on ? " is-on" : "") + '" data-action="toggle-record"' +
+      ' aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + esc(label) + '">' +
+      lines + "</button>" +
+      '<p class="one-tap-status" role="status">' + esc(oneTapStatusText()) + "</p>" +
+      oneTapListHtml() +
+      "</div></div>";
+    return phoneFrame("record", phoneRecordBar(), body, true);
+  }
+
   function phoneFindHtml() {
     const bar = '<header class="phone-top">' +
       phoneBackButton("go-home") +
@@ -2061,6 +2138,7 @@
   function phoneHtml() {
     if (state.settingsOpen) return phoneSettingsHtml();
     if (state.screen === "chat") return phoneChatHtml();
+    if (state.screen === "record") return phoneRecordHtml();
     if (state.screen === "find") return phoneFindHtml();
     if (state.screen === "revisit" && current()) return phoneMemoryHtml();
     return phoneTodayHtml();
@@ -2081,6 +2159,8 @@
     applyTheme();
     applyA11y();
     document.documentElement.classList.toggle("is-phone", phoneShell());
+    if (!phoneShell() && state.screen === "record") state.screen = "home";
+    if (!phoneShell() && oneTapOn) stopOneTap(true);
     if (phoneShell()) {
       renderPhone();
       return;
@@ -2117,8 +2197,20 @@
     }
   }
 
+  function goRecord() {
+    pause();
+    stopChatListen();
+    state.photoOpen = false;
+    state.docFocus = false;
+    state.screen = "record";
+    state.chatFocus = false;
+    state.message = "";
+    render();
+  }
+
   function goChat() {
     pause();
+    leaveOneTap();
     stopChatListen();
     state.photoOpen = false;
     state.screen = "chat";
@@ -2230,6 +2322,150 @@
     };
     mediaRecorder.start(250);
     return true;
+  }
+
+  let oneRecorder = null;
+  let oneStream = null;
+  let oneChunks = [];
+  let oneTapOn = false;
+  let oneTapStopping = false;
+
+  function releaseOneTap() {
+    if (oneStream) {
+      oneStream.getTracks().forEach(function (track) { track.stop(); });
+    }
+    oneStream = null;
+    oneRecorder = null;
+    oneChunks = [];
+  }
+
+  function stopOneRecorder() {
+    return new Promise(function (resolve) {
+      if (!oneRecorder || oneRecorder.state === "inactive") {
+        releaseOneTap();
+        resolve(null);
+        return;
+      }
+      const mime = oneRecorder.mimeType || pickMime() || "audio/webm";
+      oneRecorder.onstop = function () {
+        const blob = new Blob(oneChunks, { type: mime });
+        releaseOneTap();
+        resolve(blob.size > 0 ? blob : null);
+      };
+      try {
+        oneRecorder.stop();
+      } catch (error) {
+        releaseOneTap();
+        resolve(null);
+      }
+    });
+  }
+
+  async function startOneRecorder() {
+    if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) return false;
+    oneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = pickMime();
+    oneRecorder = new MediaRecorder(oneStream, mime ? { mimeType: mime } : undefined);
+    oneChunks = [];
+    oneRecorder.ondataavailable = function (event) {
+      if (event.data && event.data.size) oneChunks.push(event.data);
+    };
+    oneRecorder.start();
+    return true;
+  }
+
+  function speakSaved() {
+    if (!window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      const line = state.prefs.lang === "en" ? "Saved" : "已保存";
+      const utterance = new SpeechSynthesisUtterance(line);
+      utterance.lang = state.prefs.lang === "en" ? "en-US" : "zh-CN";
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {}
+  }
+
+  async function persistOneTap(blob) {
+    const record = ensureMemoryShape({
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      takenAt: null,
+      text: "",
+      note: "",
+      prompt: "",
+      promptIndex: -1,
+      audio: blob,
+      photo: null,
+      video: null,
+      place: null,
+      tags: []
+    });
+    await putRecord(record);
+    await refresh();
+  }
+
+  async function stopOneTap(discard) {
+    if (!oneTapOn || oneTapStopping) return;
+    oneTapOn = false;
+    oneTapStopping = true;
+    const blob = await stopOneRecorder();
+    oneTapStopping = false;
+    if (!discard && blob) {
+      try {
+        await persistOneTap(blob);
+        state.oneTapStatus = "saved";
+        say(t("recordSaved"));
+        speakSaved();
+      } catch (error) {
+        state.oneTapStatus = "fail";
+        say(t("recordFail"));
+      }
+    } else if (!discard) {
+      state.oneTapStatus = "short";
+      say(t("voiceTooShort"));
+    } else if (state.oneTapStatus === "recording") {
+      state.oneTapStatus = "idle";
+    }
+    render();
+  }
+
+  async function startOneTap() {
+    if (oneTapOn || oneTapStopping) return;
+    if (state.listening) await stopListen(true);
+    if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) {
+      state.oneTapStatus = "fail";
+      say(t("speechUnsupported"));
+      render();
+      return;
+    }
+    try {
+      const started = await startOneRecorder();
+      if (!started) {
+        state.oneTapStatus = "fail";
+        say(t("speechUnsupported"));
+        render();
+        return;
+      }
+    } catch (error) {
+      releaseOneTap();
+      state.oneTapStatus = "fail";
+      say(t("speechDenied"));
+      render();
+      return;
+    }
+    oneTapOn = true;
+    state.oneTapStatus = "recording";
+    say(t("recordRecording"));
+    render();
+  }
+
+  function toggleOneTap() {
+    if (oneTapOn) stopOneTap(false);
+    else startOneTap();
+  }
+
+  function leaveOneTap() {
+    if (oneTapOn) stopOneTap(false);
   }
 
   function paintListenControls() {
@@ -2429,6 +2665,7 @@
 
   function goRevisit(id) {
     pause();
+    leaveOneTap();
     stopChatListen();
     if (id) state.activeId = id;
     state.photoOpen = false;
@@ -2442,6 +2679,7 @@
 
   function goHome() {
     pause();
+    leaveOneTap();
     stopChatListen();
     state.photoOpen = false;
     state.docFocus = false;
@@ -3129,9 +3367,14 @@
     const action = button.dataset.action;
     if (action === "go-chat") {
       goChat();
+    } else if (action === "go-record") {
+      goRecord();
+    } else if (action === "toggle-record") {
+      toggleOneTap();
     } else if (action === "toggle-rail") {
       toggleRail();
     } else if (action === "open-settings") {
+      leaveOneTap();
       state.settingsOpen = true;
       state.settingsEnter = true;
       state.settingsTab = "account";
@@ -3170,6 +3413,7 @@
     } else if (action === "reveal") onReveal();
     else if (action === "go-capture" || action === "answer-prompt") {
       pause();
+      leaveOneTap();
       stopChatListen();
       state.photoOpen = false;
       state.focusSentence = true;
@@ -3218,6 +3462,7 @@
       leaveCapture();
     } else if (action === "go-find") {
       pause();
+      leaveOneTap();
       stopChatListen();
       state.photoOpen = false;
       state.screen = "find";

@@ -2561,6 +2561,7 @@ html.is-phone body {
   background: transparent;
   color: var(--muted);
   font-size: 0.72rem;
+  white-space: nowrap;
 }
 
 .phone-tab.is-on {
@@ -2594,4 +2595,100 @@ html[data-theme="light"] .phone-tab.is-on {
 
 .phone:not(:has(.phone-tabs)) {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+.one-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 20px 8px;
+}
+
+.one-tap-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 168px;
+  height: 168px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #4caf50;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.one-tap-btn.is-on {
+  background: #f44336;
+  animation: one-tap-pulse 1s infinite;
+}
+
+@keyframes one-tap-pulse {
+  0% { transform: scale(0.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(0.95); }
+}
+
+html.reduce-motion .one-tap-btn.is-on {
+  animation: none;
+}
+
+.one-tap-status {
+  margin: 20px 0 0;
+  min-height: 1.4em;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.one-tap-list {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 36px;
+}
+
+.one-tap-list h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.one-tap-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.one-tap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.one-tap-open {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-align: left;
+}
+
+.one-tap-item audio {
+  width: 132px;
+  height: 36px;
+  flex: none;
 }
