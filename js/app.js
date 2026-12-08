@@ -1979,12 +1979,11 @@
   }
 
   function phoneChatBar() {
-    return '<header class="phone-top">' +
+    return '<header class="phone-top" aria-label="' + esc(t("chat")) + '">' +
       '<div class="phone-cluster">' +
       iconButton("open-settings", t("settings"), "settings") +
       railSyncHtml() +
-      "</div>" +
-      '<h1 class="phone-title">' + esc(t("chat")) + "</h1></header>";
+      "</div></header>";
   }
 
   function phoneChatHtml() {
