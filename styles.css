@@ -2586,6 +2586,27 @@ html[data-theme="light"] .phone-tab.is-on {
     inset 0 0 0 0.5px rgb(255 255 255 / 0.65);
 }
 
+html[data-theme="light"] .phone-diary .phone-tabs {
+  background: rgb(255 255 255 / 0.12);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(255 255 255 / 0.15),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+    0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+html[data-theme="light"] .phone-diary .phone-tab {
+  color: #9a9a9a;
+}
+
+html[data-theme="light"] .phone-diary .phone-tab.is-on {
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22);
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .phone-tabs {
     background: var(--sidebar);
@@ -2596,6 +2617,16 @@ html[data-theme="light"] .phone-tab.is-on {
   html[data-theme="light"] .phone-tabs {
     background: #f4f4f5;
   }
+
+  html[data-theme="light"] .phone-diary .phone-tabs {
+    background: #17191a;
+  }
+}
+
+html:has(.phone-diary),
+html:has(.phone-diary) body {
+  background: #111314;
+  color-scheme: dark;
 }
 
 .phone-tab svg {
@@ -2610,12 +2641,13 @@ html[data-theme="light"] .phone-tab.is-on {
 }
 
 .phone-diary {
-  background: var(--paper);
-  color: var(--ink);
+  background: #111314;
+  color: #f2f2f2;
+  color-scheme: dark;
 }
 
 .phone-diary .phone-body {
-  background: var(--paper);
+  background: #111314;
 }
 
 .phone-diary .diary {
@@ -2655,7 +2687,7 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   margin-top: 20px;
   font-size: 1.15rem;
   font-weight: 600;
-  color: var(--ink);
+  color: #f2f2f2;
   min-height: 30px;
 }
 
@@ -2669,10 +2701,10 @@ html.reduce-motion .phone-diary .diary-btn.recording {
 }
 
 .phone-diary .record-item {
-  background: var(--panel);
+  background: #17191a;
   padding: 15px;
   margin-bottom: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid #2a2c2e;
   border-radius: 8px;
   display: flex;
   justify-content: space-between;
@@ -2683,11 +2715,11 @@ html.reduce-motion .phone-diary .diary-btn.recording {
 
 .phone-diary .record-info {
   font-size: 16px;
-  color: var(--muted);
+  color: #9a9a9a;
 }
 
 .phone-diary .record-info strong {
-  color: var(--ink);
+  color: #f2f2f2;
   font-weight: 600;
 }
 
@@ -2709,7 +2741,7 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: #9a9a9a;
 }
 
 .phone-diary .record-delete svg {
