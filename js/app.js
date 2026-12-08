@@ -1227,7 +1227,7 @@
         '<label class="sr-only" for="chat-input">' + esc(t("chatPlace")) + "</label>" +
         '<input id="chat-input" name="text" type="text" value="' + esc(state.chatDraft) + '" placeholder="' +
           esc(chatOn ? t("listening") : t("chatPlace")) + '" autocomplete="off"' +
-          (chatOn ? " readonly" : "") + ">" +
+          (chatOn || !state.chatFocus ? " readonly" : "") + ">" +
         '<button type="button" class="icon-btn chat-mic' + (chatOn ? " is-on" : "") +
           '" data-action="toggle-listen" aria-label="' + esc(micLabel) + '" title="' + esc(micLabel) + '"' +
           (chatOn ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">" +
@@ -1996,7 +1996,7 @@
       '<label class="sr-only" for="chat-input">' + esc(t("chatPlace")) + "</label>" +
       '<input id="chat-input" name="text" type="text" value="' + esc(state.chatDraft) + '" placeholder="' +
         esc(chatOn ? t("listening") : t("chatPlace")) + '" autocomplete="off"' +
-        (chatOn ? " readonly" : "") + ">" +
+        (chatOn || !state.chatFocus ? " readonly" : "") + ">" +
       '<button type="button" class="icon-btn chat-mic' + (chatOn ? " is-on" : "") +
         '" data-action="toggle-listen" aria-label="' + esc(micLabel) + '" title="' + esc(micLabel) + '"' +
         (chatOn ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">" +
@@ -2126,6 +2126,22 @@
     state.chatFocus = false;
     state.message = "";
     render();
+    suppressChatFocus();
+  }
+
+  let chatBlurUntil = 0;
+
+  function suppressChatFocus() {
+    chatBlurUntil = Date.now() + 500;
+    const blur = function () {
+      if (Date.now() > chatBlurUntil) return;
+      const input = document.getElementById("chat-input");
+      if (input && document.activeElement === input) input.blur();
+    };
+    blur();
+    window.setTimeout(blur, 0);
+    window.setTimeout(blur, 60);
+    window.setTimeout(blur, 350);
   }
 
   function askChat(raw) {
@@ -3095,6 +3111,18 @@
   }
 
   /* —— events —— */
+  app.addEventListener("pointerdown", function (event) {
+    if (!event.target || event.target.id !== "chat-input") return;
+    chatBlurUntil = 0;
+    event.target.readOnly = false;
+  });
+
+  app.addEventListener("focusin", function (event) {
+    if (!event.target || event.target.id !== "chat-input") return;
+    if (Date.now() > chatBlurUntil) return;
+    event.target.blur();
+  });
+
   app.addEventListener("click", function (event) {
     const button = event.target.closest("[data-action]");
     if (!button || button.tagName === "INPUT") return;
