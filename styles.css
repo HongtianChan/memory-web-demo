@@ -2786,22 +2786,30 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   height: 100%;
   border-radius: 22px;
   overflow: hidden;
-  clip-path: inset(0 round 22px);
   background: var(--deck-bg, #1b4f73);
-  contain: paint;
 }
 
-.deck-shade {
+.deck-sharp,
+.deck-soft {
   display: block;
-  position: relative;
   width: 100%;
   height: 100%;
-  transform: scale(1);
-  filter: blur(0px);
-  -webkit-filter: blur(0px);
 }
 
-.deck-card.has-photo .deck-shade::after {
+.deck-sharp {
+  position: relative;
+}
+
+.deck-soft {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  filter: none;
+  pointer-events: none;
+}
+
+.deck-card.has-photo .deck-sharp::after,
+.deck-card.has-photo .deck-soft::after {
   content: "";
   position: absolute;
   left: 0;
@@ -2937,7 +2945,8 @@ html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
 }
 
 html.reduce-motion .deck-card,
-html.reduce-motion .deck-shade {
+html.reduce-motion .deck-sharp,
+html.reduce-motion .deck-soft {
   transition: none !important;
 }
 

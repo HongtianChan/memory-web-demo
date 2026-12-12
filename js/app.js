@@ -1142,7 +1142,8 @@
     return '<button type="button" class="deck-card' + plain + '" data-deck-card data-tone="' + tone +
       '" data-action="open" data-id="' + esc(memory.id) +
       '" aria-label="' + esc(label || formatWhen(memory.createdAt)) + '">' +
-      '<span class="deck-clip"><span class="deck-shade">' + body + meta + "</span></span></button>";
+      '<span class="deck-clip"><span class="deck-sharp">' + body + meta + "</span>" +
+      '<span class="deck-soft" aria-hidden="true">' + body + meta + "</span></span></button>";
   }
 
   function dayDeckHtml() {
@@ -1957,7 +1958,7 @@
       cards.forEach(function (card) {
         if (card.offsetHeight > maxH) maxH = card.offsetHeight;
       });
-      stage.style.height = Math.ceil(maxH + 56) + "px";
+      stage.style.height = Math.ceil(maxH + 12) + "px";
     }
 
     function offscreen(cardIndex) {
@@ -1966,11 +1967,15 @@
     }
 
     const blurMax = 18;
-    const settleMs = 560;
+    const settleMs = 240;
 
     function easeSilk(t) {
       const x = Math.max(0, Math.min(1, t));
       return Math.sin((x * Math.PI) / 2);
+    }
+
+    function blurSpan(cardIndex) {
+      return Math.max(96, (widths[cardIndex] || 280) * 0.7);
     }
 
     function applyPose(card, x, y, z, opacity, interactive, behind, blur) {
@@ -1981,20 +1986,22 @@
       card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " + y.toFixed(2) + "px, 0)";
       card.classList.toggle("is-behind", !!behind);
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
-      const shade = card.querySelector(".deck-shade");
-      if (!shade) return;
-      const amount = Math.max(0, Math.min(blurMax, blur));
-      const scale = 1 + (amount / blurMax) * 0.14;
-      shade.style.transition = "none";
-      shade.style.setProperty("filter", "blur(" + amount.toFixed(2) + "px)");
-      shade.style.setProperty("-webkit-filter", "blur(" + amount.toFixed(2) + "px)");
-      shade.style.transform = "scale(" + scale.toFixed(4) + ")";
+      const mix = Math.max(0, Math.min(1, blur / blurMax));
+      const sharp = card.querySelector(".deck-sharp");
+      const soft = card.querySelector(".deck-soft");
+      if (sharp) sharp.style.opacity = (1 - mix).toFixed(3);
+      if (!soft) return;
+      soft.style.opacity = mix.toFixed(3);
+      const filtered = mix > 0.001;
+      soft.style.setProperty("filter", filtered ? "blur(18px)" : "none");
+      soft.style.setProperty("-webkit-filter", filtered ? "blur(18px)" : "none");
     }
 
     function layout() {
       const n = cards.length;
-      const cover = dragX < 0 && index > 0 ? Math.min(1, -dragX / offscreen(index - 1)) : 0;
-      const reveal = dragX > 0 && index < n - 1 ? Math.min(1, dragX / offscreen(index)) : 0;
+      const span = blurSpan(index);
+      const cover = dragX < 0 && index > 0 ? Math.min(1, -dragX / span) : 0;
+      const reveal = dragX > 0 && index < n - 1 ? Math.min(1, dragX / span) : 0;
       cards.forEach(function (card, i) {
         const rel = i - index;
         const blur = rel === 0 ? blurMax * cover
@@ -2015,7 +2022,7 @@
           return;
         }
         if (rel > 0 && rel <= 2) {
-          applyPose(card, 0, rel === 1 ? 36 : 52, 24 - rel, 1, false, true, blur);
+          applyPose(card, 0, 0, 24 - rel, 1, false, true, blur);
           return;
         }
         applyPose(card, 0, 0, 0, 0, false, true, blur);
@@ -2137,7 +2144,7 @@
       lastT = event.timeStamp;
       dragX = dx;
       moved = true;
-      schedule();
+      layout();
     }, { passive: false });
 
     function endPointer(event) {
