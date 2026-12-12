@@ -2943,8 +2943,7 @@
     try {
       await saveNew({
         text: text || "",
-        audio: audioBlob || null,
-        wantHere: true
+        audio: audioBlob || null
       });
       if (audioBlob && text) say(t("voiceSaved"));
       else if (audioBlob) say(t("voiceAudioOnly"));
@@ -3401,29 +3400,7 @@
     goHome();
   }
 
-  /* —— place —— */
-  let here = null;
-  let herePending = null;
-
-  function askHere() {
-    if (!state.prefs.shareLocation) return;
-    if (here || herePending || !navigator.geolocation) return;
-    herePending = new Promise(function (resolve) {
-      navigator.geolocation.getCurrentPosition(function (pos) {
-        here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        resolve(here);
-      }, function () {
-        resolve(null);
-      }, { enableHighAccuracy: false, maximumAge: 120000, timeout: 8000 });
-    });
-  }
-
-  function placeHere() {
-    return here
-      ? { lat: here.lat, lng: here.lng, address: "", source: "device", corrected: false }
-      : null;
-  }
-
+  /* —— place: photo EXIF only, never the device —— */
   function u16(view, offset, le) { return view.getUint16(offset, le); }
   function u32(view, offset, le) { return view.getUint32(offset, le); }
 
@@ -3439,34 +3416,70 @@
 
   function readExifMeta(buffer) {
     const view = new DataView(buffer);
-    if (view.byteLength < 4 || view.getUint16(0) !== 0xFFD8) {
-      return { place: null, takenAt: null };
-    }
-    let offset = 2;
-    let place = null;
-    let takenAt = null;
-    while (offset + 4 < view.byteLength) {
-      const marker = view.getUint16(offset);
-      if (marker === 0xFFDA) break;
-      if ((marker & 0xFF00) !== 0xFF00) break;
-      const size = view.getUint16(offset + 2);
-      if (size < 2 || offset + 2 + size > view.byteLength) break;
-      if (marker === 0xFFE1) {
-        const meta = metaFromApp1(view, offset + 4, size - 2);
-        if (meta.place && !place) place = meta.place;
-        if (meta.takenAt && !takenAt) takenAt = meta.takenAt;
-        if (place && takenAt) break;
+    const empty = { place: null, takenAt: null };
+    if (view.byteLength >= 4 && view.getUint16(0) === 0xFFD8) {
+      let offset = 2;
+      let place = null;
+      let takenAt = null;
+      while (offset + 4 < view.byteLength) {
+        const marker = view.getUint16(offset);
+        if (marker === 0xFFDA) break;
+        if ((marker & 0xFF00) !== 0xFF00) break;
+        const size = view.getUint16(offset + 2);
+        if (size < 2 || offset + 2 + size > view.byteLength) break;
+        if (marker === 0xFFE1) {
+          const meta = metaFromApp1(view, offset + 4, size - 2);
+          if (meta.place && !place) place = meta.place;
+          if (meta.takenAt && !takenAt) takenAt = meta.takenAt;
+          if (place && takenAt) break;
+        }
+        offset += 2 + size;
       }
-      offset += 2 + size;
+      if (place || takenAt) return { place: place, takenAt: takenAt };
     }
-    return { place: place, takenAt: takenAt };
+    const tiff = findTiffOffset(view);
+    if (tiff == null) return empty;
+    return metaFromTiff(view, tiff);
+  }
+
+  function tiffLooksValid(view, offset) {
+    if (offset < 0 || offset + 8 > view.byteLength) return false;
+    const endian = view.getUint16(offset);
+    const le = endian === 0x4949;
+    if (!le && endian !== 0x4D4D) return false;
+    if (u16(view, offset + 2, le) !== 42) return false;
+    const ifdRel = u32(view, offset + 4, le);
+    return ifdRel >= 8 && offset + ifdRel + 2 <= view.byteLength;
+  }
+
+  function findTiffOffset(view) {
+    const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    for (let i = 0; i + 14 < bytes.length; i += 1) {
+      if (bytes[i] !== 0x45 || bytes[i + 1] !== 0x78 || bytes[i + 2] !== 0x69 || bytes[i + 3] !== 0x66) continue;
+      if (bytes[i + 4] !== 0 || bytes[i + 5] !== 0) continue;
+      if (tiffLooksValid(view, i + 6)) return i + 6;
+    }
+    const kind = bytes.length >= 8
+      ? String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7])
+      : "";
+    if (kind !== "ftyp") return null;
+    for (let i = 0; i + 8 < bytes.length; i += 1) {
+      if (bytes[i] !== 0x49 && bytes[i] !== 0x4D) continue;
+      if (tiffLooksValid(view, i)) return i;
+    }
+    return null;
   }
 
   function metaFromApp1(view, start, length) {
     const empty = { place: null, takenAt: null };
     if (length < 16) return empty;
     if (view.getUint8(start) !== 0x45 || view.getUint8(start + 1) !== 0x78) return empty;
-    const tiff = start + 6;
+    return metaFromTiff(view, start + 6);
+  }
+
+  function metaFromTiff(view, tiff) {
+    const empty = { place: null, takenAt: null };
+    if (!tiffLooksValid(view, tiff)) return empty;
     const endian = view.getUint16(tiff);
     const le = endian === 0x4949;
     if (!le && endian !== 0x4D4D) return empty;
@@ -3671,18 +3684,7 @@
   }
 
   async function saveNew(fields) {
-    let place = fields.place || null;
-    if (fields.wantHere && !place && state.prefs.shareLocation) {
-      askHere();
-      if (herePending) {
-        await Promise.race([
-          herePending,
-          new Promise(function (resolve) { window.setTimeout(resolve, 1500); })
-        ]);
-      }
-      place = placeHere();
-    }
-    if (!state.prefs.shareLocation) place = null;
+    const place = fields.place || null;
     const record = ensureMemoryShape({
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
@@ -3823,7 +3825,7 @@
       stopChatListen();
       state.photoOpen = false;
       state.focusSentence = true;
-      const fields = { text: "", wantHere: true };
+      const fields = { text: "" };
       if (action === "answer-prompt") {
         fields.promptIndex = todayPromptIndex();
         fields.prompt = promptText(fields.promptIndex);
@@ -4097,17 +4099,19 @@
             name: file.name || "",
             takenAt: meta.takenAt || null
           });
-          if (meta.place) {
-            const prev = normalizePlace(memory.place);
-            const keepName = prev && prev.corrected && prev.address;
+          const prev = normalizePlace(memory.place);
+          const keepUser = prev && prev.source === "user" && prev.corrected && prev.address;
+          if (meta.place && !keepUser) {
             memory.place = normalizePlace({
-              lat: keepName ? prev.lat : meta.place.lat,
-              lng: keepName ? prev.lng : meta.place.lng,
-              address: keepName ? prev.address : (meta.place.address || MemoryAutoTag.placeNameFromCoords(meta.place.lat, meta.place.lng) || ""),
-              source: keepName ? "user" : "exif",
-              corrected: !!keepName
+              lat: meta.place.lat,
+              lng: meta.place.lng,
+              address: meta.place.address || MemoryAutoTag.placeNameFromCoords(meta.place.lat, meta.place.lng) || "",
+              source: "exif",
+              corrected: false
             });
-            keptMeta = keptMeta || !keepName;
+            keptMeta = true;
+          } else if (!keepUser && prev && prev.source === "device") {
+            memory.place = null;
           }
           if (meta.takenAt && !memory.takenAt) {
             memory.takenAt = meta.takenAt;
