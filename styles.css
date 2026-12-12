@@ -2742,6 +2742,8 @@ html.reduce-motion .phone-diary .diary-btn.recording {
 }
 
 .day-deck {
+  --deck-limit: calc(100vh - 192px);
+  --deck-limit: calc(100dvh - 192px - env(safe-area-inset-bottom, 0px));
   position: relative;
   padding: 16px 0 20px;
   touch-action: none;
@@ -2815,6 +2817,7 @@ html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
 
 .deck-card.is-plain {
   width: min(78vw, 320px);
+  max-height: var(--deck-limit);
   aspect-ratio: 4 / 5;
   line-height: 1.45;
 }
@@ -2825,7 +2828,7 @@ html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
   width: auto;
   height: auto;
   max-width: min(88vw, 440px);
-  max-height: min(62vh, 560px);
+  max-height: min(var(--deck-limit), 560px);
   margin: 0;
   object-fit: cover;
   border-radius: 0;
