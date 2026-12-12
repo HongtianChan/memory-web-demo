@@ -1142,7 +1142,7 @@
     return '<button type="button" class="deck-card' + plain + '" data-deck-card data-tone="' + tone +
       '" data-action="open" data-id="' + esc(memory.id) +
       '" aria-label="' + esc(label || formatWhen(memory.createdAt)) + '">' +
-      body + meta + "</button>";
+      '<span class="deck-clip"><span class="deck-shade">' + body + meta + "</span></span></button>";
   }
 
   function dayDeckHtml() {
@@ -1957,7 +1957,7 @@
       cards.forEach(function (card) {
         if (card.offsetHeight > maxH) maxH = card.offsetHeight;
       });
-      stage.style.height = Math.ceil(maxH) + "px";
+      stage.style.height = Math.ceil(maxH + 56) + "px";
     }
 
     function offscreen(cardIndex) {
@@ -1965,12 +1965,12 @@
       return stageW * 0.5 + w * 0.5 + 24;
     }
 
-    function applyPose(card, x, z, opacity, interactive, transition, behind) {
+    function applyPose(card, x, y, z, opacity, interactive, transition, behind) {
       card.style.zIndex = String(z);
       card.style.opacity = String(opacity);
       card.style.pointerEvents = interactive ? "auto" : "none";
       card.style.transition = transition;
-      card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), 0, 0)";
+      card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " + y.toFixed(2) + "px, 0)";
       card.classList.toggle("is-behind", !!behind);
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
     }
@@ -1986,20 +1986,20 @@
           let x = 0;
           if (dragX > 0) x = index >= n - 1 ? dragX * 0.22 : dragX;
           else if (dragX < 0 && index <= 0) x = dragX * 0.22;
-          applyPose(card, x, 30, 1, !animating, transition);
+          applyPose(card, x, 0, 30, 1, !animating, transition, false);
           return;
         }
         if (rel === -1) {
           const hide = offscreen(i);
           const showing = dragX < 0 && index > 0;
-          applyPose(card, showing ? hide + dragX : hide, 40, showing ? 1 : 0, false, transition);
+          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false, transition, false);
           return;
         }
         if (rel > 0 && rel <= 2) {
-          applyPose(card, 0, 24 - rel, 1, false, "none", true);
+          applyPose(card, 0, rel === 1 ? 36 : 52, 24 - rel, 1, false, "none", true);
           return;
         }
-        applyPose(card, 0, 0, 0, false, "none", true);
+        applyPose(card, 0, 0, 0, 0, false, "none", true);
       });
     }
 
