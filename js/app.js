@@ -2763,14 +2763,60 @@
     }, function () {});
   }
 
-  function speakSaved() {
+  let savedAudio = null;
+
+  function savedAudioContext() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!savedAudio) savedAudio = new Ctx();
+    return savedAudio;
+  }
+
+  function armSavedSound() {
+    const ctx = savedAudioContext();
+    if (ctx && ctx.state === "suspended" && ctx.resume) ctx.resume();
     if (!window.speechSynthesis) return;
     try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance("Saved");
-      utterance.lang = "en-US";
-      window.speechSynthesis.speak(utterance);
+      if (window.speechSynthesis.resume) window.speechSynthesis.resume();
+      const prime = new SpeechSynthesisUtterance(" ");
+      prime.volume = 0;
+      prime.lang = "en-US";
+      window.speechSynthesis.speak(prime);
     } catch (error) {}
+  }
+
+  function playSavedChime() {
+    const ctx = savedAudioContext();
+    if (!ctx) return;
+    const start = ctx.currentTime + 0.02;
+    [523.25, 659.25, 783.99].forEach(function (freq, index) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const at = start + index * 0.11;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.12, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.22);
+    });
+  }
+
+  function speakSaved() {
+    playSavedChime();
+    if (!window.speechSynthesis) return;
+    window.setTimeout(function () {
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance("Saved");
+        utterance.lang = "en-US";
+        utterance.rate = 0.95;
+        window.speechSynthesis.speak(utterance);
+      } catch (error) {}
+    }, 420);
   }
 
   async function persistOneTap(blob) {
@@ -2861,6 +2907,7 @@
   }
 
   function toggleOneTap() {
+    armSavedSound();
     if (oneTapOn) stopOneTap(false);
     else startOneTap(askMic());
   }
