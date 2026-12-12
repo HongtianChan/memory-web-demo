@@ -2741,3 +2741,120 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   stroke-linejoin: round;
 }
 
+.day-deck {
+  position: relative;
+  padding: 32px 0 20px;
+  touch-action: pan-y;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.day-deck-stage {
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+}
+
+.deck-card {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  display: block;
+  width: max-content;
+  max-width: min(88vw, 440px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  line-height: 0;
+  background: var(--deck-bg, #1b4f73);
+  color: var(--deck-ink, #f2f2f2);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  transform: translate3d(-50%, 0, 0);
+  will-change: transform;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+
+.deck-card[data-tone="0"] { --deck-bg: #1b4f73; }
+.deck-card[data-tone="1"] { --deck-bg: #163e5c; }
+.deck-card[data-tone="2"] { --deck-bg: #1e5a78; }
+.deck-card[data-tone="3"] { --deck-bg: #24506a; }
+.deck-card[data-tone="4"] { --deck-bg: #1a4560; }
+
+html[data-theme="light"] .deck-card { --deck-ink: #18181b; }
+html[data-theme="light"] .deck-card[data-tone="0"] { --deck-bg: #d5e8f8; }
+html[data-theme="light"] .deck-card[data-tone="1"] { --deck-bg: #c5ddf3; }
+html[data-theme="light"] .deck-card[data-tone="2"] { --deck-bg: #deecf7; }
+html[data-theme="light"] .deck-card[data-tone="3"] { --deck-bg: #bdd4ea; }
+html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
+
+.deck-card.is-plain {
+  width: min(78vw, 320px);
+  aspect-ratio: 4 / 5;
+  line-height: 1.45;
+}
+
+.deck-card img.deck-face,
+.deck-card video.deck-face {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(88vw, 440px);
+  max-height: min(62vh, 560px);
+  margin: 0;
+  object-fit: cover;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.deck-text {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 22px 18px 52px;
+  color: inherit;
+  font-size: 1.2rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.deck-cap {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 24px);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.deck-count {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 1.6rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+
+html.reduce-motion .deck-card {
+  transition: none !important;
+}
+

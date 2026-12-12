@@ -45,6 +45,7 @@
     photoOpen: false,
     photoOpenId: null,
     listView: "timeline",
+    deckIndex: 0,
     calMonth: "",
     railOpen: true,
     settingsOpen: false,
@@ -1084,10 +1085,74 @@
       "</div>";
   }
 
+  function dayGroups() {
+    const groups = [];
+    const byKey = {};
+    memories.forEach(function (memory) {
+      const key = dateKey(memory.createdAt);
+      if (!byKey[key]) {
+        byKey[key] = { key: key, items: [] };
+        groups.push(byKey[key]);
+      }
+      byKey[key].items.push(memory);
+    });
+    return groups;
+  }
+
+  function dayFace(day) {
+    for (let i = 0; i < day.items.length; i += 1) {
+      const memory = day.items[i];
+      const attachments = memoryAttachments(memory);
+      const photo = attachments.find(function (item) { return item.kind === "photo"; });
+      if (photo) return { kind: "photo", memory: memory, media: photo };
+      const video = attachments.find(function (item) { return item.kind === "video"; });
+      if (video) return { kind: "video", memory: memory, media: video };
+    }
+    return { kind: "text", memory: day.items[0], media: null };
+  }
+
+  function deckCardHtml(day, index) {
+    const face = dayFace(day);
+    const memory = face.memory;
+    const when = formatWhen(memory.createdAt);
+    const count = day.items.length;
+    const tone = index % 5;
+    const extra = count > 1 ? "，" + count + "条" : "";
+    let body = "";
+    if (face.kind === "photo") {
+      body = '<img class="deck-face" alt="" draggable="false" src="' +
+        urlFor(memory.id + ":att:" + face.media.id, face.media.blob) + '">';
+    } else if (face.kind === "video") {
+      body = '<video class="deck-face video-preview" muted defaultMuted autoplay loop playsinline preload="metadata" src="' +
+        urlFor(memory.id + ":att:" + face.media.id, face.media.blob) + '"></video>';
+    } else {
+      const text = stripHtml(memory.text || memory.note || "") || (memory.audio ? "语音" : "这一天");
+      body = '<span class="deck-face deck-text">' + esc(text) + "</span>";
+    }
+    const badge = count > 1 ? '<span class="deck-count">' + count + "</span>" : "";
+    const plain = face.kind === "text" ? " is-plain" : "";
+    return '<button type="button" class="deck-card' + plain + '" data-deck-card data-day="' + index +
+      '" data-tone="' + tone + '" data-action="open" data-id="' + esc(memory.id) +
+      '" aria-label="' + esc(when + extra) + '">' +
+      body + badge +
+      '<span class="deck-cap">' + esc(when) + "</span></button>";
+  }
+
+  function dayDeckHtml() {
+    const days = dayGroups();
+    if (state.deckIndex >= days.length) state.deckIndex = Math.max(0, days.length - 1);
+    if (state.deckIndex < 0) state.deckIndex = 0;
+    return '<div class="day-deck" id="day-deck" tabindex="0" aria-roledescription="卡片">' +
+      '<div class="day-deck-stage" id="day-deck-stage">' +
+      days.map(deckCardHtml).join("") +
+      "</div></div>";
+  }
+
   function boardHtml() {
     if (!memories.length) {
       return '<p class="mid-empty">' + esc(state.prefs.lang === "en" ? "No entries yet." : "还没有记录。") + "</p>";
     }
+    if (phoneShell()) return dayDeckHtml();
     const title = boardTitle(memories);
     return (title ? '<h2 class="board-title">' + esc(title) + "</h2>" : "") +
       '<div class="board" role="list">' + memories.map(tileHtml).join("") + "</div>";
@@ -1174,6 +1239,7 @@
   }
 
   let lastDocId = null;
+  let deckSuppressClick = false;
 
   function memoryCardHtml(memory) {
     const enter = memory.id !== lastDocId;
@@ -1830,7 +1896,7 @@
   }
 
   function armVideos() {
-    app.querySelectorAll(".board video.video-preview, video.video-detail").forEach(function (el) {
+    app.querySelectorAll(".board video.video-preview, .day-deck video.video-preview, video.video-detail").forEach(function (el) {
       el.muted = true;
       el.defaultMuted = true;
       if (el.classList.contains("video-preview")) el.loop = true;
@@ -1839,8 +1905,267 @@
     });
   }
 
+  function bindDayDeck() {
+    const deck = document.getElementById("day-deck");
+    const stage = document.getElementById("day-deck-stage");
+    if (!deck || !stage) return;
+    const cards = Array.prototype.slice.call(deck.querySelectorAll("[data-deck-card]"));
+    if (!cards.length) return;
+    let index = state.deckIndex || 0;
+    if (index >= cards.length) index = cards.length - 1;
+    if (index < 0) index = 0;
+    state.deckIndex = index;
+    let dragX = 0;
+    let pointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastT = 0;
+    let velocity = 0;
+    let tracking = false;
+    let horizontal = false;
+    let moved = false;
+    let animating = false;
+    let frame = 0;
+    let widths = [];
+    let stageW = 360;
+
+    function reduced() {
+      return document.documentElement.classList.contains("reduce-motion")
+        || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function measure() {
+      widths = cards.map(function (card) { return card.offsetWidth || 280; });
+      stageW = stage.clientWidth || deck.clientWidth || 360;
+      const front = cards[index];
+      const height = front ? front.offsetHeight : 220;
+      stage.style.height = Math.ceil(height + 12) + "px";
+    }
+
+    function offscreen(cardIndex) {
+      const w = widths[cardIndex] || 280;
+      return stageW * 0.5 + w * 0.5 + 24;
+    }
+
+    function applyPose(card, x, y, scale, rot, z, opacity, interactive, transition) {
+      card.style.zIndex = String(z);
+      card.style.opacity = String(opacity);
+      card.style.pointerEvents = interactive ? "auto" : "none";
+      card.style.transition = transition;
+      card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " +
+        y.toFixed(2) + "px, 0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(4) + ")";
+      card.setAttribute("aria-hidden", interactive ? "false" : "true");
+    }
+
+    function layout() {
+      const transition = animating && !reduced()
+        ? "transform 180ms cubic-bezier(0.22, 0.82, 0.24, 1)"
+        : "none";
+      const n = cards.length;
+      const frontW = widths[index] || 280;
+      cards.forEach(function (card, i) {
+        const rel = i - index;
+        if (rel === 0) {
+          let x = 0;
+          let rot = 0;
+          let scale = 1;
+          if (dragX > 0) {
+            x = index >= n - 1 ? dragX * 0.22 : dragX;
+            rot = Math.max(-8, Math.min(8, x * 0.03));
+          } else if (dragX < 0) {
+            x = index <= 0 ? dragX * 0.22 : 0;
+            scale = index <= 0 ? 1 : 1 - Math.min(0.03, -dragX / 2400);
+          }
+          applyPose(card, x, 0, scale, rot, 30, 1, !animating, transition);
+          return;
+        }
+        if (rel === -1) {
+          const hide = offscreen(i);
+          const showing = dragX < 0 && index > 0;
+          const x = showing ? hide + dragX : hide;
+          applyPose(card, x, 0, 1, 0, 40, showing ? 1 : 0, false, transition);
+          return;
+        }
+        if (rel > 0 && rel <= 2) {
+          const span = Math.max(frontW * 0.28, 72);
+          const progress = dragX > 0 && rel === 1 && index < n - 1
+            ? Math.max(0, Math.min(1, dragX / span))
+            : 0;
+          const y = -(14 + (rel - 1) * 12) * (rel === 1 ? (1 - progress) : 1);
+          const scale = (1 - rel * 0.045) + (rel === 1 ? progress * 0.045 : 0);
+          applyPose(card, 0, y, scale, 0, 24 - rel, 1, false, transition);
+          return;
+        }
+        applyPose(card, 0, 48, 0.9, 0, 0, 0, false, "none");
+      });
+    }
+
+    function schedule() {
+      if (frame) return;
+      frame = window.requestAnimationFrame(function () {
+        frame = 0;
+        layout();
+      });
+    }
+
+    function finishSwipe(nextIndex) {
+      index = nextIndex;
+      state.deckIndex = index;
+      dragX = 0;
+      animating = true;
+      layout();
+      measure();
+      window.setTimeout(function () {
+        animating = false;
+        layout();
+      }, 200);
+    }
+
+    function animateTo(targetX, nextIndex, movingCard) {
+      animating = true;
+      dragX = targetX;
+      layout();
+      if (reduced() || !movingCard) {
+        finishSwipe(nextIndex);
+        return;
+      }
+      let done = false;
+      const finish = function () {
+        if (done) return;
+        done = true;
+        finishSwipe(nextIndex);
+      };
+      const onEnd = function (event) {
+        if (event.propertyName !== "transform") return;
+        movingCard.removeEventListener("transitionend", onEnd);
+        finish();
+      };
+      movingCard.addEventListener("transitionend", onEnd);
+      window.setTimeout(finish, 240);
+    }
+
+    function snapBack() {
+      animating = true;
+      dragX = 0;
+      layout();
+      window.setTimeout(function () {
+        animating = false;
+        layout();
+      }, 200);
+    }
+
+    function release() {
+      const n = cards.length;
+      const frontW = widths[index] || 280;
+      const threshold = Math.max(64, frontW * 0.22);
+      const fling = Math.abs(velocity) > 0.55;
+      if ((dragX > threshold || (fling && velocity > 0.55 && dragX > 24)) && index < n - 1) {
+        animateTo(offscreen(index), index + 1, cards[index]);
+        return;
+      }
+      if ((-dragX > threshold || (fling && velocity < -0.55 && dragX < -24)) && index > 0) {
+        animateTo(-offscreen(index - 1), index - 1, cards[index - 1]);
+        return;
+      }
+      if (dragX !== 0) snapBack();
+    }
+
+    deck.addEventListener("pointerdown", function (event) {
+      if (animating || event.button !== undefined && event.button !== 0) return;
+      pointerId = event.pointerId;
+      startX = event.clientX;
+      startY = event.clientY;
+      lastX = startX;
+      lastT = event.timeStamp;
+      velocity = 0;
+      tracking = true;
+      horizontal = false;
+      moved = false;
+      dragX = 0;
+    });
+
+    deck.addEventListener("pointermove", function (event) {
+      if (!tracking || event.pointerId !== pointerId) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      if (!horizontal) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) {
+          tracking = false;
+          pointerId = null;
+          dragX = 0;
+          schedule();
+          return;
+        }
+        horizontal = true;
+        try {
+          if (deck.setPointerCapture) deck.setPointerCapture(event.pointerId);
+        } catch (error) {}
+      }
+      event.preventDefault();
+      const dt = event.timeStamp - lastT;
+      if (dt > 0) velocity = (event.clientX - lastX) / dt;
+      lastX = event.clientX;
+      lastT = event.timeStamp;
+      dragX = dx;
+      moved = true;
+      schedule();
+    }, { passive: false });
+
+    function endPointer(event) {
+      if (!tracking || event.pointerId !== pointerId) return;
+      tracking = false;
+      pointerId = null;
+      if (horizontal && moved) {
+        deckSuppressClick = true;
+        release();
+        return;
+      }
+      dragX = 0;
+      layout();
+    }
+
+    deck.addEventListener("pointerup", endPointer);
+    deck.addEventListener("pointercancel", endPointer);
+
+    deck.addEventListener("keydown", function (event) {
+      if (animating) return;
+      if (event.key === "ArrowRight" && index < cards.length - 1) {
+        event.preventDefault();
+        animateTo(offscreen(index), index + 1, cards[index]);
+      } else if (event.key === "ArrowLeft" && index > 0) {
+        event.preventDefault();
+        animateTo(-offscreen(index - 1), index - 1, cards[index - 1]);
+      }
+    });
+
+    cards.forEach(function (card) {
+      const face = card.querySelector("img.deck-face, video.deck-face");
+      if (!face) return;
+      const onReady = function () {
+        measure();
+        layout();
+      };
+      if (face.tagName === "IMG") {
+        if (face.complete) onReady();
+        else face.addEventListener("load", onReady, { once: true });
+      } else {
+        face.addEventListener("loadedmetadata", onReady, { once: true });
+      }
+    });
+
+    measure();
+    layout();
+    window.requestAnimationFrame(function () {
+      measure();
+      layout();
+    });
+  }
+
   function finishRender() {
     armVideos();
+    bindDayDeck();
     settlePhoneTab();
     if (state.settingsEnter) {
       state.settingsEnter = false;
@@ -3426,6 +3751,12 @@
   });
 
   app.addEventListener("click", function (event) {
+    if (deckSuppressClick) {
+      deckSuppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const button = event.target.closest("[data-action]");
     if (!button || button.tagName === "INPUT") return;
     const action = button.dataset.action;
