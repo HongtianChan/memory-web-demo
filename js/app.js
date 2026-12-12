@@ -1965,7 +1965,9 @@
       return stageW * 0.5 + w * 0.5 + 24;
     }
 
-    function applyPose(card, x, y, z, opacity, interactive, transition, behind) {
+    const blurMax = 18;
+
+    function applyPose(card, x, y, z, opacity, interactive, transition, behind, blur, blurEase) {
       card.style.zIndex = String(z);
       card.style.opacity = String(opacity);
       card.style.pointerEvents = interactive ? "auto" : "none";
@@ -1973,33 +1975,51 @@
       card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " + y.toFixed(2) + "px, 0)";
       card.classList.toggle("is-behind", !!behind);
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
+      const shade = card.querySelector(".deck-shade");
+      if (!shade) return;
+      const amount = Math.max(0, Math.min(blurMax, blur));
+      const scale = 1 + (amount / blurMax) * 0.14;
+      const ease = "180ms cubic-bezier(0.22, 0.82, 0.24, 1)";
+      shade.style.transition = blurEase
+        ? "filter " + ease + ", -webkit-filter " + ease + ", transform " + ease
+        : "none";
+      shade.style.setProperty("filter", "blur(" + amount.toFixed(2) + "px)");
+      shade.style.setProperty("-webkit-filter", "blur(" + amount.toFixed(2) + "px)");
+      shade.style.transform = "scale(" + scale.toFixed(4) + ")";
     }
 
     function layout() {
-      const transition = animating && !reduced()
+      const motion = animating && !reduced();
+      const transition = motion
         ? "transform 180ms cubic-bezier(0.22, 0.82, 0.24, 1)"
         : "none";
       const n = cards.length;
+      const cover = dragX < 0 && index > 0 ? Math.min(1, -dragX / offscreen(index - 1)) : 0;
+      const reveal = dragX > 0 && index < n - 1 ? Math.min(1, dragX / offscreen(index)) : 0;
       cards.forEach(function (card, i) {
         const rel = i - index;
+        const blur = rel === 0 ? blurMax * cover
+          : rel === -1 ? 0
+          : rel === 1 ? blurMax * (1 - reveal)
+          : blurMax;
         if (rel === 0) {
           let x = 0;
           if (dragX > 0) x = index >= n - 1 ? dragX * 0.22 : dragX;
           else if (dragX < 0 && index <= 0) x = dragX * 0.22;
-          applyPose(card, x, 0, 30, 1, !animating, transition, false);
+          applyPose(card, x, 0, 30, 1, !animating, transition, false, blur, motion);
           return;
         }
         if (rel === -1) {
           const hide = offscreen(i);
           const showing = dragX < 0 && index > 0;
-          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false, transition, false);
+          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false, transition, false, blur, motion);
           return;
         }
         if (rel > 0 && rel <= 2) {
-          applyPose(card, 0, rel === 1 ? 36 : 52, 24 - rel, 1, false, "none", true);
+          applyPose(card, 0, rel === 1 ? 36 : 52, 24 - rel, 1, false, "none", true, blur, motion);
           return;
         }
-        applyPose(card, 0, 0, 0, 0, false, "none", true);
+        applyPose(card, 0, 0, 0, 0, false, "none", true, blur, false);
       });
     }
 
