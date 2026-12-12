@@ -1142,8 +1142,7 @@
     return '<button type="button" class="deck-card' + plain + '" data-deck-card data-tone="' + tone +
       '" data-action="open" data-id="' + esc(memory.id) +
       '" aria-label="' + esc(label || formatWhen(memory.createdAt)) + '">' +
-      '<span class="deck-clip"><span class="deck-sharp">' + body + meta + "</span>" +
-      '<span class="deck-soft" aria-hidden="true">' + body + meta + "</span></span></button>";
+      '<span class="deck-clip">' + body + meta + "</span></button>";
   }
 
   function dayDeckHtml() {
@@ -1966,7 +1965,6 @@
       return stageW * 0.5 + w * 0.5 + 24;
     }
 
-    const blurMax = 18;
     const settleMs = 240;
 
     function easeSilk(t) {
@@ -1974,58 +1972,37 @@
       return Math.sin((x * Math.PI) / 2);
     }
 
-    function blurSpan(cardIndex) {
-      return Math.max(96, (widths[cardIndex] || 280) * 0.7);
-    }
-
-    function applyPose(card, x, y, z, opacity, interactive, behind, blur) {
+    function applyPose(card, x, y, z, opacity, interactive) {
       card.style.zIndex = String(z);
       card.style.opacity = String(opacity);
       card.style.pointerEvents = interactive ? "auto" : "none";
       card.style.transition = "none";
       card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " + y.toFixed(2) + "px, 0)";
-      card.classList.toggle("is-behind", !!behind);
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
-      const mix = Math.max(0, Math.min(1, blur / blurMax));
-      const sharp = card.querySelector(".deck-sharp");
-      const soft = card.querySelector(".deck-soft");
-      if (sharp) sharp.style.opacity = (1 - mix).toFixed(3);
-      if (!soft) return;
-      soft.style.opacity = mix.toFixed(3);
-      const filtered = mix > 0.001;
-      soft.style.setProperty("filter", filtered ? "blur(18px)" : "none");
-      soft.style.setProperty("-webkit-filter", filtered ? "blur(18px)" : "none");
     }
 
     function layout() {
       const n = cards.length;
-      const span = blurSpan(index);
-      const cover = dragX < 0 && index > 0 ? Math.min(1, -dragX / span) : 0;
-      const reveal = dragX > 0 && index < n - 1 ? Math.min(1, dragX / span) : 0;
       cards.forEach(function (card, i) {
         const rel = i - index;
-        const blur = rel === 0 ? blurMax * cover
-          : rel === -1 ? 0
-          : rel === 1 ? blurMax * (1 - reveal)
-          : blurMax;
         if (rel === 0) {
           let x = 0;
           if (dragX > 0) x = index >= n - 1 ? dragX * 0.22 : dragX;
           else if (dragX < 0 && index <= 0) x = dragX * 0.22;
-          applyPose(card, x, 0, 30, 1, !animating, false, blur);
+          applyPose(card, x, 0, 30, 1, !animating);
           return;
         }
         if (rel === -1) {
           const hide = offscreen(i);
           const showing = dragX < 0 && index > 0;
-          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false, false, blur);
+          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false);
           return;
         }
         if (rel > 0 && rel <= 2) {
-          applyPose(card, 0, 0, 24 - rel, 1, false, true, blur);
+          applyPose(card, 0, 0, 24 - rel, 1, false);
           return;
         }
-        applyPose(card, 0, 0, 0, 0, false, true, blur);
+        applyPose(card, 0, 0, 0, 0, false);
       });
     }
 
