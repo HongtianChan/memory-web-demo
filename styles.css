@@ -2743,8 +2743,8 @@ html.reduce-motion .phone-diary .diary-btn.recording {
 
 .day-deck {
   position: relative;
-  padding: 32px 0 20px;
-  touch-action: pan-y;
+  padding: 16px 0 20px;
+  touch-action: none;
   outline: none;
   user-select: none;
   -webkit-user-select: none;
@@ -2773,9 +2773,21 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   color: var(--deck-ink, #f2f2f2);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
   transform: translate3d(-50%, 0, 0);
+  transform-origin: top center;
   will-change: transform;
-  touch-action: pan-y;
+  touch-action: none;
   -webkit-touch-callout: none;
+}
+
+.deck-card.has-photo::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0));
+  pointer-events: none;
 }
 
 .deck-card[data-tone="0"] { --deck-bg: #1b4f73; }
@@ -2811,6 +2823,14 @@ html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
   pointer-events: none;
 }
 
+.deck-card[data-box="1"] img.deck-face,
+.deck-card[data-box="1"] video.deck-face {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+}
+
 .deck-text {
   display: flex;
   align-items: flex-end;
@@ -2825,21 +2845,58 @@ html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
   white-space: pre-wrap;
 }
 
-.deck-cap {
+.deck-meta {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  max-width: calc(100% - 24px);
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100% - 28px);
+  pointer-events: none;
+}
+
+.deck-date {
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.deck-card.is-plain .deck-date {
+  color: inherit;
+  opacity: 0.72;
+}
+
+.deck-cap {
+  max-width: 100%;
+  color: #fff;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.deck-card.has-photo .deck-cap {
+  font-size: 1.45rem;
+  font-weight: 600;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.deck-card.is-plain .deck-cap {
   padding: 4px 8px;
   border-radius: 8px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.45);
-  color: #fff;
   font-size: 0.9rem;
   line-height: 1.2;
   white-space: nowrap;
   text-overflow: ellipsis;
-  pointer-events: none;
 }
 
 .deck-count {

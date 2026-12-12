@@ -1092,6 +1092,12 @@
     return cut === -1 ? raw : raw.slice(0, cut);
   }
 
+  function deckDateLabel(memory) {
+    const date = new Date(memory.createdAt);
+    if (isNaN(date.getTime())) return "";
+    return date.getFullYear() + "年" + (date.getMonth() + 1) + "月" + date.getDate() + "日";
+  }
+
   function deckCaption(memory) {
     const sentence = deckSentence(stripHtml(memory.text || memory.note || ""));
     if (sentence) return sentence;
@@ -1111,7 +1117,10 @@
 
   function deckCardHtml(memory, index) {
     const face = deckFace(memory);
-    const caption = deckCaption(memory);
+    const hasImage = face.kind === "photo" || face.kind === "video";
+    const sentence = deckSentence(stripHtml(memory.text || memory.note || ""));
+    const title = hasImage ? sentence : (sentence || memoryPrompt(memory) || mediaPlain(memory) || "");
+    const dateLabel = deckDateLabel(memory);
     const tone = index % 5;
     let body = "";
     if (face.kind === "photo") {
@@ -1121,15 +1130,19 @@
       body = '<video class="deck-face video-preview" muted defaultMuted autoplay loop playsinline preload="metadata" src="' +
         urlFor(memory.id + ":att:" + face.media.id, face.media.blob) + '"></video>';
     } else {
-      const text = stripHtml(memory.text || memory.note || "") || caption || "这一篇";
+      const text = stripHtml(memory.text || memory.note || "") || title || "这一篇";
       body = '<span class="deck-face deck-text">' + esc(text) + "</span>";
     }
-    const plain = face.kind === "text" ? " is-plain" : "";
-    const cap = caption ? '<span class="deck-cap">' + esc(caption) + "</span>" : "";
+    const plain = hasImage ? " has-photo" : " is-plain";
+    const meta = '<span class="deck-meta">' +
+      (dateLabel ? '<span class="deck-date">' + esc(dateLabel) + "</span>" : "") +
+      (title ? '<span class="deck-cap">' + esc(title) + "</span>" : "") +
+      "</span>";
+    const label = (dateLabel ? dateLabel + " " : "") + title;
     return '<button type="button" class="deck-card' + plain + '" data-deck-card data-tone="' + tone +
       '" data-action="open" data-id="' + esc(memory.id) +
-      '" aria-label="' + esc(caption || formatWhen(memory.createdAt)) + '">' +
-      body + cap + "</button>";
+      '" aria-label="' + esc(label || formatWhen(memory.createdAt)) + '">' +
+      body + meta + "</button>";
   }
 
   function dayDeckHtml() {
@@ -1929,11 +1942,22 @@
     }
 
     function measure() {
+      cards.forEach(function (card) {
+        if (card.dataset.box === "1") return;
+        const boxW = card.offsetWidth;
+        const boxH = card.offsetHeight;
+        if (!boxW || !boxH) return;
+        card.style.width = boxW + "px";
+        card.style.height = boxH + "px";
+        card.dataset.box = "1";
+      });
       widths = cards.map(function (card) { return card.offsetWidth || 280; });
       stageW = stage.clientWidth || deck.clientWidth || 360;
-      const front = cards[index];
-      const height = front ? front.offsetHeight : 220;
-      stage.style.height = Math.ceil(height + 12) + "px";
+      let maxH = 220;
+      cards.forEach(function (card) {
+        if (card.offsetHeight > maxH) maxH = card.offsetHeight;
+      });
+      stage.style.height = Math.ceil(maxH) + "px";
     }
 
     function offscreen(cardIndex) {
@@ -1941,13 +1965,12 @@
       return stageW * 0.5 + w * 0.5 + 24;
     }
 
-    function applyPose(card, x, y, scale, rot, z, opacity, interactive, transition) {
+    function applyPose(card, x, z, opacity, interactive, transition) {
       card.style.zIndex = String(z);
       card.style.opacity = String(opacity);
       card.style.pointerEvents = interactive ? "auto" : "none";
       card.style.transition = transition;
-      card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " +
-        y.toFixed(2) + "px, 0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(4) + ")";
+      card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), 0, 0)";
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
     }
 
@@ -1956,41 +1979,26 @@
         ? "transform 180ms cubic-bezier(0.22, 0.82, 0.24, 1)"
         : "none";
       const n = cards.length;
-      const frontW = widths[index] || 280;
       cards.forEach(function (card, i) {
         const rel = i - index;
         if (rel === 0) {
           let x = 0;
-          let rot = 0;
-          let scale = 1;
-          if (dragX > 0) {
-            x = index >= n - 1 ? dragX * 0.22 : dragX;
-            rot = Math.max(-8, Math.min(8, x * 0.03));
-          } else if (dragX < 0) {
-            x = index <= 0 ? dragX * 0.22 : 0;
-            scale = index <= 0 ? 1 : 1 - Math.min(0.03, -dragX / 2400);
-          }
-          applyPose(card, x, 0, scale, rot, 30, 1, !animating, transition);
+          if (dragX > 0) x = index >= n - 1 ? dragX * 0.22 : dragX;
+          else if (dragX < 0 && index <= 0) x = dragX * 0.22;
+          applyPose(card, x, 30, 1, !animating, transition);
           return;
         }
         if (rel === -1) {
           const hide = offscreen(i);
           const showing = dragX < 0 && index > 0;
-          const x = showing ? hide + dragX : hide;
-          applyPose(card, x, 0, 1, 0, 40, showing ? 1 : 0, false, transition);
+          applyPose(card, showing ? hide + dragX : hide, 40, showing ? 1 : 0, false, transition);
           return;
         }
         if (rel > 0 && rel <= 2) {
-          const span = Math.max(frontW * 0.28, 72);
-          const progress = dragX > 0 && rel === 1 && index < n - 1
-            ? Math.max(0, Math.min(1, dragX / span))
-            : 0;
-          const y = -(14 + (rel - 1) * 12) * (rel === 1 ? (1 - progress) : 1);
-          const scale = (1 - rel * 0.045) + (rel === 1 ? progress * 0.045 : 0);
-          applyPose(card, 0, y, scale, 0, 24 - rel, 1, false, transition);
+          applyPose(card, 0, 24 - rel, 1, false, "none");
           return;
         }
-        applyPose(card, 0, 48, 0.9, 0, 0, 0, false, "none");
+        applyPose(card, 0, 0, 0, false, "none");
       });
     }
 
