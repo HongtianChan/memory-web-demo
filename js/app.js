@@ -1491,7 +1491,7 @@
       ? '<span class="place-flag">' + (state.prefs.lang === "en" ? "edited" : "已手改") + "</span>"
       : "";
     const sourceNote = place.source === "exif"
-      ? (state.prefs.lang === "en" ? "from photo" : "来自照片")
+      ? (state.prefs.lang === "en" ? "from the file" : "来自拍摄位置")
       : place.source === "device"
         ? (state.prefs.lang === "en" ? "from device" : "来自本机定位")
         : (state.prefs.lang === "en" ? "manual" : "手写");
@@ -2831,7 +2831,7 @@
       audio: blob,
       photo: null,
       video: null,
-      place: null,
+      place: await devicePlace(),
       tags: []
     });
     await putRecord(record);
@@ -2991,7 +2991,8 @@
     try {
       await saveNew({
         text: text || "",
-        audio: audioBlob || null
+        audio: audioBlob || null,
+        wantHere: true
       });
       if (audioBlob && text) say(t("voiceSaved"));
       else if (audioBlob) say(t("voiceAudioOnly"));
@@ -3448,7 +3449,41 @@
     goHome();
   }
 
-  /* —— place: photo EXIF only, never the device —— */
+  /* —— place: file GPS first, device only when the file has none —— */
+  let here = null;
+  let herePending = null;
+
+  function askHere() {
+    if (!state.prefs.shareLocation) return;
+    if (here || herePending || !navigator.geolocation) return;
+    herePending = new Promise(function (resolve) {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        resolve(here);
+      }, function () {
+        resolve(null);
+      }, { enableHighAccuracy: false, maximumAge: 120000, timeout: 8000 });
+    });
+  }
+
+  function placeHere() {
+    return here
+      ? { lat: here.lat, lng: here.lng, address: "", source: "device", corrected: false }
+      : null;
+  }
+
+  async function devicePlace() {
+    if (!state.prefs.shareLocation) return null;
+    askHere();
+    if (herePending && !here) {
+      await Promise.race([
+        herePending,
+        new Promise(function (resolve) { window.setTimeout(resolve, 1500); })
+      ]);
+    }
+    return placeHere();
+  }
+
   function u16(view, offset, le) { return view.getUint16(offset, le); }
   function u32(view, offset, le) { return view.getUint32(offset, le); }
 
@@ -3623,7 +3658,7 @@
     const isoAt = indexOfAscii(bytes, "ISO6709");
     if (isoAt >= 0) {
       let windowText = "";
-      const end = Math.min(bytes.length, isoAt + 64);
+      const end = Math.min(bytes.length, isoAt + 240);
       for (let i = isoAt; i < end; i += 1) {
         const c = bytes[i];
         if (c < 32 || c > 126) continue;
@@ -3639,6 +3674,75 @@
       }
     }
     return null;
+  }
+
+  function placeFromIso6709(text) {
+    const match = String(text || "").match(/([+-]\d{2}\.\d+)([+-]\d{3}\.\d+)/);
+    if (!match) return null;
+    const lat = Number(match[1]);
+    const lng = Number(match[2]);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    if (lat === 0 && lng === 0) return null;
+    return { lat: lat, lng: lng, address: "", source: "exif", corrected: false };
+  }
+
+  function placeFromMoov(bytes) {
+    for (let i = 0; i + 18 < bytes.length; i++) {
+      const c = bytes[i];
+      if (c !== 43 && c !== 45) continue;
+      let token = "";
+      const end = Math.min(bytes.length, i + 64);
+      for (let j = i; j < end; j++) {
+        const ch = bytes[j];
+        const ok = ch === 43 || ch === 45 || ch === 46 || ch === 47 || (ch >= 48 && ch <= 57);
+        if (!ok) break;
+        token += String.fromCharCode(ch);
+      }
+      if (token.indexOf("/") === -1) continue;
+      const place = placeFromIso6709(token);
+      if (place) return place;
+    }
+    return gpsFromText(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  }
+
+  async function moovBytes(file) {
+    const size = file.size || 0;
+    let offset = 0;
+    let guard = 0;
+    while (offset + 8 <= size && guard < 10000) {
+      guard += 1;
+      const headBuf = await file.slice(offset, Math.min(size, offset + 16)).arrayBuffer();
+      if (headBuf.byteLength < 8) return null;
+      const head = new DataView(headBuf);
+      let atomSize = head.getUint32(0);
+      const type = String.fromCharCode(head.getUint8(4), head.getUint8(5), head.getUint8(6), head.getUint8(7));
+      let header = 8;
+      if (atomSize === 1) {
+        if (headBuf.byteLength < 16) return null;
+        atomSize = head.getUint32(8) * 4294967296 + head.getUint32(12);
+        header = 16;
+      } else if (atomSize === 0) {
+        atomSize = size - offset;
+      }
+      if (!isFinite(atomSize) || atomSize < header) return null;
+      if (type === "moov") {
+        const cap = Math.min(atomSize, 6 * 1024 * 1024);
+        return new Uint8Array(await file.slice(offset, offset + cap).arrayBuffer());
+      }
+      const next = offset + atomSize;
+      if (next <= offset) return null;
+      offset = next;
+    }
+    return null;
+  }
+
+  async function metaFromVideo(file) {
+    const empty = { place: null, takenAt: null };
+    const moov = await moovBytes(file);
+    if (!moov) return empty;
+    const place = placeFromMoov(moov);
+    return place ? { place: place, takenAt: null } : empty;
   }
 
   function metaFromApp1(view, start, length) {
@@ -3747,18 +3851,39 @@
     }
   }
 
-  function placeFromExif(meta) {
-    if (!meta || !meta.place || typeof meta.place.lat !== "number") return null;
+  async function metaFromMedia(file, kind) {
+    try {
+      if (kind === "video" || isVideoFile(file)) return await metaFromVideo(file);
+      return readExifMeta(await file.arrayBuffer());
+    } catch (error) {
+      return { place: null, takenAt: null };
+    }
+  }
+
+  function applyMediaPlace(memory, mediaPlace) {
+    if (!mediaPlace || typeof mediaPlace.lat !== "number" || typeof mediaPlace.lng !== "number") return false;
+    const prev = normalizePlace(memory.place);
+    if (prev && prev.source === "exif") return false;
+    const keepName = !!(prev && prev.corrected && prev.address);
     const named = globalThis.MemoryAutoTag && MemoryAutoTag.placeNameFromCoords
-      ? MemoryAutoTag.placeNameFromCoords(meta.place.lat, meta.place.lng)
+      ? MemoryAutoTag.placeNameFromCoords(mediaPlace.lat, mediaPlace.lng)
       : "";
-    return normalizePlace({
-      lat: meta.place.lat,
-      lng: meta.place.lng,
-      address: meta.place.address || named || "",
+    const address = keepName
+      ? prev.address
+      : (mediaPlace.address || named || "");
+    const next = normalizePlace({
+      lat: mediaPlace.lat,
+      lng: mediaPlace.lng,
+      address: address,
       source: "exif",
-      corrected: false
+      corrected: keepName
     });
+    if (!next) return false;
+    if (prev && prev.lat === next.lat && prev.lng === next.lng &&
+        prev.address === next.address && prev.source === next.source &&
+        prev.corrected === next.corrected) return false;
+    memory.place = next;
+    return true;
   }
 
   const exifPlaceTried = {};
@@ -3771,54 +3896,35 @@
         exifPlaceTried[memory.id] = true;
         return;
       }
-      if (existing && existing.source === "user" && existing.corrected) {
-        exifPlaceTried[memory.id] = true;
-        return;
-      }
-      const photos = memoryAttachments(memory).filter(function (row) {
-        return row.kind === "photo" && row.blob;
+      const media = memoryAttachments(memory).filter(function (row) {
+        return (row.kind === "photo" || row.kind === "video") && row.blob;
       });
-      if (!photos.length) return;
+      if (!media.length) return;
       exifPlaceTried[memory.id] = true;
       const id = memory.id;
-      metaFromPhoto(photos[0].blob).then(function (first) {
-        let chain = Promise.resolve(first);
-        if (!first.place && photos.length > 1) {
-          chain = photos.slice(1).reduce(function (prev, photo) {
-            return prev.then(function (meta) {
-              if (meta.place) return meta;
-              return metaFromPhoto(photo.blob).then(function (next) {
-                return {
-                  place: next.place || null,
-                  takenAt: meta.takenAt || next.takenAt || null
-                };
-              });
-            });
-          }, chain);
+      (async function () {
+        let found = null;
+        let takenAt = null;
+        for (let i = 0; i < media.length; i++) {
+          const meta = await metaFromMedia(media[i].blob, media[i].kind);
+          if (!takenAt && meta.takenAt) takenAt = meta.takenAt;
+          if (meta.place) {
+            found = meta.place;
+            break;
+          }
         }
-        return chain;
-      }).then(function (meta) {
         const fresh = memories.find(function (row) { return row.id === id; });
-        if (!fresh || !meta) return null;
-        const prev = normalizePlace(fresh.place);
-        if (prev && prev.source === "user" && prev.corrected) return null;
+        if (!fresh) return;
         let changed = false;
-        if (meta.place) {
-          fresh.place = placeFromExif(meta);
-          changed = true;
-        } else if (prev && prev.source === "device") {
-          fresh.place = null;
+        if (found && applyMediaPlace(fresh, found)) changed = true;
+        if (takenAt && !fresh.takenAt) {
+          fresh.takenAt = takenAt;
           changed = true;
         }
-        if (meta.takenAt && !fresh.takenAt) {
-          fresh.takenAt = meta.takenAt;
-          changed = true;
-        }
-        if (!changed) return null;
-        return putRecord(fresh).then(function () {
-          if (current() && current().id === id) patchTagAndPlace(fresh);
-        });
-      }).catch(function () {});
+        if (!changed) return;
+        await putRecord(fresh);
+        if (current() && current().id === id) patchTagAndPlace(fresh);
+      })().catch(function () {});
     });
   }
 
@@ -3925,18 +4031,22 @@
       return true;
     }
     const changed = !prev || prev.address !== address;
+    const source = changed
+      ? (prev && prev.source === "exif" ? "exif" : "user")
+      : ((prev && prev.source) || "user");
     memory.place = normalizePlace({
       lat: prev ? prev.lat : null,
       lng: prev ? prev.lng : null,
       address: address,
-      source: changed ? "user" : ((prev && prev.source) || "user"),
+      source: source,
       corrected: changed ? true : !!(prev && prev.corrected)
     });
     return true;
   }
 
   async function saveNew(fields) {
-    const place = fields.place || null;
+    let place = fields.place || null;
+    if (fields.wantHere && !place) place = await devicePlace();
     const record = ensureMemoryShape({
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
@@ -4077,7 +4187,7 @@
       stopChatListen();
       state.photoOpen = false;
       state.focusSentence = true;
-      const fields = { text: "" };
+      const fields = { text: "", wantHere: true };
       if (action === "answer-prompt") {
         fields.promptIndex = todayPromptIndex();
         fields.prompt = promptText(fields.promptIndex);
@@ -4330,35 +4440,18 @@
             break;
           }
           const file = files[i];
-          if (isVideoFile(file)) {
-            attachments.push({
-              id: crypto.randomUUID(),
-              kind: "video",
-              blob: file,
-              name: file.name || "",
-              takenAt: null
-            });
-            added += 1;
-            continue;
-          }
-          if (!isImageFile(file)) continue;
+          const video = isVideoFile(file);
+          if (!video && !isImageFile(file)) continue;
           let meta = {};
-          try { meta = await metaFromPhoto(file); } catch (error) { meta = {}; }
+          try { meta = await metaFromMedia(file, video ? "video" : "photo"); } catch (error) { meta = {}; }
           attachments.push({
             id: crypto.randomUUID(),
-            kind: "photo",
+            kind: video ? "video" : "photo",
             blob: file,
             name: file.name || "",
             takenAt: meta.takenAt || null
           });
-          const prev = normalizePlace(memory.place);
-          const keepUser = prev && prev.source === "user" && prev.corrected && prev.address;
-          if (meta.place && !keepUser) {
-            memory.place = placeFromExif(meta);
-            keptMeta = true;
-          } else if (!keepUser && prev && prev.source === "device") {
-            memory.place = null;
-          }
+          if (applyMediaPlace(memory, meta.place)) keptMeta = true;
           if (meta.takenAt && !memory.takenAt) {
             memory.takenAt = meta.takenAt;
             keptMeta = true;
