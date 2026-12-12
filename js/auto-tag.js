@@ -46,10 +46,16 @@
     { zh: "纽约", en: "New York", s: 40.58, n: 40.90, w: -74.10, e: -73.75 }
   ];
 
+  function prefLang(lang) {
+    if (lang) return lang;
+    if (typeof state !== "undefined" && state.prefs && state.prefs.lang) return state.prefs.lang;
+    return "zh";
+  }
+
   function autoTagText(key, lang) {
     const row = AUTO_TAG_LABELS[key];
     if (!row) return key;
-    return (lang || (state.prefs && state.prefs.lang) || "zh") === "en" ? row.en : row.zh;
+    return prefLang(lang) === "en" ? row.en : row.zh;
   }
 
   function lookupPlace(lat, lng) {
@@ -74,7 +80,7 @@
   function placeNameFromCoords(lat, lng, lang) {
     const hit = lookupPlace(lat, lng);
     if (!hit) return "";
-    return (lang || (state.prefs && state.prefs.lang) || "zh") === "en" ? hit.en : hit.zh;
+    return prefLang(lang) === "en" ? hit.en : hit.zh;
   }
 
   function timeTagKeys(iso) {

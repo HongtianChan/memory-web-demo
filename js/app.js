@@ -3863,11 +3863,12 @@
   function applyMediaPlace(memory, mediaPlace) {
     if (!mediaPlace || typeof mediaPlace.lat !== "number" || typeof mediaPlace.lng !== "number") return false;
     const prev = normalizePlace(memory.place);
-    if (prev && prev.source === "exif") return false;
+    if (prev && prev.source === "exif" && prev.lat != null && prev.lng != null) return false;
     const keepName = !!(prev && prev.corrected && prev.address);
-    const named = globalThis.MemoryAutoTag && MemoryAutoTag.placeNameFromCoords
-      ? MemoryAutoTag.placeNameFromCoords(mediaPlace.lat, mediaPlace.lng)
-      : "";
+    let named = "";
+    if (!keepName && globalThis.MemoryAutoTag && MemoryAutoTag.placeNameFromCoords) {
+      named = MemoryAutoTag.placeNameFromCoords(mediaPlace.lat, mediaPlace.lng, state.prefs.lang) || "";
+    }
     const address = keepName
       ? prev.address
       : (mediaPlace.address || named || "");
@@ -3892,7 +3893,7 @@
     memories.forEach(function (memory) {
       if (!memory || exifPlaceTried[memory.id]) return;
       const existing = normalizePlace(memory.place);
-      if (existing && existing.source === "exif") {
+      if (existing && existing.source === "exif" && existing.lat != null && existing.lng != null) {
         exifPlaceTried[memory.id] = true;
         return;
       }
