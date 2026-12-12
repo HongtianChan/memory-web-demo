@@ -1966,12 +1966,18 @@
     }
 
     const blurMax = 18;
+    const settleMs = 560;
 
-    function applyPose(card, x, y, z, opacity, interactive, transition, behind, blur, blurEase) {
+    function easeSilk(t) {
+      const x = Math.max(0, Math.min(1, t));
+      return Math.sin((x * Math.PI) / 2);
+    }
+
+    function applyPose(card, x, y, z, opacity, interactive, behind, blur) {
       card.style.zIndex = String(z);
       card.style.opacity = String(opacity);
       card.style.pointerEvents = interactive ? "auto" : "none";
-      card.style.transition = transition;
+      card.style.transition = "none";
       card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), " + y.toFixed(2) + "px, 0)";
       card.classList.toggle("is-behind", !!behind);
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
@@ -1979,20 +1985,13 @@
       if (!shade) return;
       const amount = Math.max(0, Math.min(blurMax, blur));
       const scale = 1 + (amount / blurMax) * 0.14;
-      const ease = "180ms cubic-bezier(0.22, 0.82, 0.24, 1)";
-      shade.style.transition = blurEase
-        ? "filter " + ease + ", -webkit-filter " + ease + ", transform " + ease
-        : "none";
+      shade.style.transition = "none";
       shade.style.setProperty("filter", "blur(" + amount.toFixed(2) + "px)");
       shade.style.setProperty("-webkit-filter", "blur(" + amount.toFixed(2) + "px)");
       shade.style.transform = "scale(" + scale.toFixed(4) + ")";
     }
 
     function layout() {
-      const motion = animating && !reduced();
-      const transition = motion
-        ? "transform 180ms cubic-bezier(0.22, 0.82, 0.24, 1)"
-        : "none";
       const n = cards.length;
       const cover = dragX < 0 && index > 0 ? Math.min(1, -dragX / offscreen(index - 1)) : 0;
       const reveal = dragX > 0 && index < n - 1 ? Math.min(1, dragX / offscreen(index)) : 0;
@@ -2006,20 +2005,20 @@
           let x = 0;
           if (dragX > 0) x = index >= n - 1 ? dragX * 0.22 : dragX;
           else if (dragX < 0 && index <= 0) x = dragX * 0.22;
-          applyPose(card, x, 0, 30, 1, !animating, transition, false, blur, motion);
+          applyPose(card, x, 0, 30, 1, !animating, false, blur);
           return;
         }
         if (rel === -1) {
           const hide = offscreen(i);
           const showing = dragX < 0 && index > 0;
-          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false, transition, false, blur, motion);
+          applyPose(card, showing ? hide + dragX : hide, 0, 40, showing ? 1 : 0, false, false, blur);
           return;
         }
         if (rel > 0 && rel <= 2) {
-          applyPose(card, 0, rel === 1 ? 36 : 52, 24 - rel, 1, false, "none", true, blur, motion);
+          applyPose(card, 0, rel === 1 ? 36 : 52, 24 - rel, 1, false, true, blur);
           return;
         }
-        applyPose(card, 0, 0, 0, 0, false, "none", true, blur, false);
+        applyPose(card, 0, 0, 0, 0, false, true, blur);
       });
     }
 
@@ -2035,46 +2034,52 @@
       index = nextIndex;
       state.deckIndex = index;
       dragX = 0;
-      animating = true;
+      animating = false;
       layout();
       measure();
-      window.setTimeout(function () {
-        animating = false;
-        layout();
-      }, 200);
     }
 
-    function animateTo(targetX, nextIndex, movingCard) {
-      animating = true;
-      dragX = targetX;
-      layout();
-      if (reduced() || !movingCard) {
+    function runSettle(targetX, nextIndex) {
+      if (reduced()) {
+        if (nextIndex == null) {
+          dragX = 0;
+          animating = false;
+          layout();
+          return;
+        }
+        dragX = targetX;
+        layout();
         finishSwipe(nextIndex);
         return;
       }
-      let done = false;
-      const finish = function () {
-        if (done) return;
-        done = true;
+      const from = dragX;
+      const t0 = performance.now();
+      animating = true;
+      const step = function (now) {
+        const t = Math.min(1, (now - t0) / settleMs);
+        dragX = from + (targetX - from) * easeSilk(t);
+        layout();
+        if (t < 1) {
+          window.requestAnimationFrame(step);
+          return;
+        }
+        if (nextIndex == null) {
+          dragX = 0;
+          animating = false;
+          layout();
+          return;
+        }
         finishSwipe(nextIndex);
       };
-      const onEnd = function (event) {
-        if (event.propertyName !== "transform") return;
-        movingCard.removeEventListener("transitionend", onEnd);
-        finish();
-      };
-      movingCard.addEventListener("transitionend", onEnd);
-      window.setTimeout(finish, 240);
+      window.requestAnimationFrame(step);
+    }
+
+    function animateTo(targetX, nextIndex) {
+      runSettle(targetX, nextIndex);
     }
 
     function snapBack() {
-      animating = true;
-      dragX = 0;
-      layout();
-      window.setTimeout(function () {
-        animating = false;
-        layout();
-      }, 200);
+      runSettle(0, null);
     }
 
     function release() {
@@ -2083,11 +2088,11 @@
       const threshold = Math.max(64, frontW * 0.22);
       const fling = Math.abs(velocity) > 0.55;
       if ((dragX > threshold || (fling && velocity > 0.55 && dragX > 24)) && index < n - 1) {
-        animateTo(offscreen(index), index + 1, cards[index]);
+        animateTo(offscreen(index), index + 1);
         return;
       }
       if ((-dragX > threshold || (fling && velocity < -0.55 && dragX < -24)) && index > 0) {
-        animateTo(-offscreen(index - 1), index - 1, cards[index - 1]);
+        animateTo(-offscreen(index - 1), index - 1);
         return;
       }
       if (dragX !== 0) snapBack();
@@ -2155,10 +2160,10 @@
       if (animating) return;
       if (event.key === "ArrowRight" && index < cards.length - 1) {
         event.preventDefault();
-        animateTo(offscreen(index), index + 1, cards[index]);
+        animateTo(offscreen(index), index + 1);
       } else if (event.key === "ArrowLeft" && index > 0) {
         event.preventDefault();
-        animateTo(-offscreen(index - 1), index - 1, cards[index - 1]);
+        animateTo(-offscreen(index - 1), index - 1);
       }
     });
 
