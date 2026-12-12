@@ -1085,39 +1085,34 @@
       "</div>";
   }
 
-  function dayGroups() {
-    const groups = [];
-    const byKey = {};
-    memories.forEach(function (memory) {
-      const key = dateKey(memory.createdAt);
-      if (!byKey[key]) {
-        byKey[key] = { key: key, items: [] };
-        groups.push(byKey[key]);
-      }
-      byKey[key].items.push(memory);
-    });
-    return groups;
+  function deckSentence(text) {
+    const raw = String(text || "").trim().replace(/\s+/g, " ");
+    if (!raw) return "";
+    const cut = raw.search(/[。！？!?]/);
+    return cut === -1 ? raw : raw.slice(0, cut);
   }
 
-  function dayFace(day) {
-    for (let i = 0; i < day.items.length; i += 1) {
-      const memory = day.items[i];
-      const attachments = memoryAttachments(memory);
-      const photo = attachments.find(function (item) { return item.kind === "photo"; });
-      if (photo) return { kind: "photo", memory: memory, media: photo };
-      const video = attachments.find(function (item) { return item.kind === "video"; });
-      if (video) return { kind: "video", memory: memory, media: video };
-    }
-    return { kind: "text", memory: day.items[0], media: null };
+  function deckCaption(memory) {
+    const sentence = deckSentence(stripHtml(memory.text || memory.note || ""));
+    if (sentence) return sentence;
+    const title = memoryPrompt(memory);
+    if (title) return title;
+    return mediaPlain(memory) || "";
   }
 
-  function deckCardHtml(day, index) {
-    const face = dayFace(day);
-    const memory = face.memory;
-    const when = formatWhen(memory.createdAt);
-    const count = day.items.length;
+  function deckFace(memory) {
+    const attachments = memoryAttachments(memory);
+    const photo = attachments.find(function (item) { return item.kind === "photo"; });
+    if (photo) return { kind: "photo", media: photo };
+    const video = attachments.find(function (item) { return item.kind === "video"; });
+    if (video) return { kind: "video", media: video };
+    return { kind: "text", media: null };
+  }
+
+  function deckCardHtml(memory, index) {
+    const face = deckFace(memory);
+    const caption = deckCaption(memory);
     const tone = index % 5;
-    const extra = count > 1 ? "，" + count + "条" : "";
     let body = "";
     if (face.kind === "photo") {
       body = '<img class="deck-face" alt="" draggable="false" src="' +
@@ -1126,25 +1121,23 @@
       body = '<video class="deck-face video-preview" muted defaultMuted autoplay loop playsinline preload="metadata" src="' +
         urlFor(memory.id + ":att:" + face.media.id, face.media.blob) + '"></video>';
     } else {
-      const text = stripHtml(memory.text || memory.note || "") || (memory.audio ? "语音" : "这一天");
+      const text = stripHtml(memory.text || memory.note || "") || caption || "这一篇";
       body = '<span class="deck-face deck-text">' + esc(text) + "</span>";
     }
-    const badge = count > 1 ? '<span class="deck-count">' + count + "</span>" : "";
     const plain = face.kind === "text" ? " is-plain" : "";
-    return '<button type="button" class="deck-card' + plain + '" data-deck-card data-day="' + index +
-      '" data-tone="' + tone + '" data-action="open" data-id="' + esc(memory.id) +
-      '" aria-label="' + esc(when + extra) + '">' +
-      body + badge +
-      '<span class="deck-cap">' + esc(when) + "</span></button>";
+    const cap = caption ? '<span class="deck-cap">' + esc(caption) + "</span>" : "";
+    return '<button type="button" class="deck-card' + plain + '" data-deck-card data-tone="' + tone +
+      '" data-action="open" data-id="' + esc(memory.id) +
+      '" aria-label="' + esc(caption || formatWhen(memory.createdAt)) + '">' +
+      body + cap + "</button>";
   }
 
   function dayDeckHtml() {
-    const days = dayGroups();
-    if (state.deckIndex >= days.length) state.deckIndex = Math.max(0, days.length - 1);
+    if (state.deckIndex >= memories.length) state.deckIndex = Math.max(0, memories.length - 1);
     if (state.deckIndex < 0) state.deckIndex = 0;
     return '<div class="day-deck" id="day-deck" tabindex="0" aria-roledescription="卡片">' +
       '<div class="day-deck-stage" id="day-deck-stage">' +
-      days.map(deckCardHtml).join("") +
+      memories.map(deckCardHtml).join("") +
       "</div></div>";
   }
 

@@ -2832,10 +2832,13 @@ html[data-theme="light"] .deck-card[data-tone="4"] { --deck-bg: #cfe3f4; }
   max-width: calc(100% - 24px);
   padding: 4px 8px;
   border-radius: 8px;
+  overflow: hidden;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
   font-size: 0.9rem;
   line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 
