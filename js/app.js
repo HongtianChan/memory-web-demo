@@ -1965,12 +1965,13 @@
       return stageW * 0.5 + w * 0.5 + 24;
     }
 
-    function applyPose(card, x, z, opacity, interactive, transition) {
+    function applyPose(card, x, z, opacity, interactive, transition, behind) {
       card.style.zIndex = String(z);
       card.style.opacity = String(opacity);
       card.style.pointerEvents = interactive ? "auto" : "none";
       card.style.transition = transition;
       card.style.transform = "translate3d(calc(-50% + " + x.toFixed(2) + "px), 0, 0)";
+      card.classList.toggle("is-behind", !!behind);
       card.setAttribute("aria-hidden", interactive ? "false" : "true");
     }
 
@@ -1995,10 +1996,10 @@
           return;
         }
         if (rel > 0 && rel <= 2) {
-          applyPose(card, 0, 24 - rel, 1, false, "none");
+          applyPose(card, 0, 24 - rel, 1, false, "none", true);
           return;
         }
-        applyPose(card, 0, 0, 0, false, "none");
+        applyPose(card, 0, 0, 0, false, "none", true);
       });
     }
 

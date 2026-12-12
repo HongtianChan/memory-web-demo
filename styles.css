@@ -2779,6 +2779,10 @@ html.reduce-motion .phone-diary .diary-btn.recording {
   -webkit-touch-callout: none;
 }
 
+.deck-card.is-behind {
+  filter: blur(12px);
+}
+
 .deck-card.has-photo::after {
   content: "";
   position: absolute;
